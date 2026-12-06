@@ -275,3 +275,67 @@ class TestLowercaseWordResidue:
             prompt_options={"glossary_terms": {"lumos": "lumos"}})
         assert result == "Он прошептал lumos."
         assert len(seen) == 1
+
+
+# ---------------------------------------------------------------------------
+# Words the target language pack rejects (Vietnamese syllable check)
+# ---------------------------------------------------------------------------
+
+ZH_SOURCE = "小福提着灯笼，小声说道：天快黑了，咱们还是回去吧。"
+EN_SOURCE = "Marcus ate every spoonful, then paused at the door of the galley."
+
+
+class TestForeignWordResidue:
+
+    def test_short_chinese_glued_to_a_vietnamese_word_is_flagged(self):
+        # Four Han characters stay under the script check's thresholds.
+        report = detect_source_residue(
+            ZH_SOURCE, "Tiểu Phúc cầm đèn lồng, nói nhỏ寸步: trời sắp tối rồi, ta về thôi.",
+            "Chinese", "Vietnamese")
+        assert report is not None
+        assert report.kind == "foreign"
+        assert "nhỏ寸步" in report.sample
+        assert not report.blocking
+
+    def test_word_of_a_third_language_is_flagged(self):
+        report = detect_source_residue(
+            EN_SOURCE, "Marcus ăn hết từng thìa, rồi очевидный dừng lại ở cửa bếp.",
+            "English", "Vietnamese")
+        assert report is not None and report.kind == "foreign"
+        assert report.sample == "очевидный"
+
+    def test_english_word_the_source_never_used_is_flagged(self):
+        report = detect_source_residue(
+            EN_SOURCE, "Marcus ăn hết từng thìa, rồi Electricity dừng lại ở cửa bếp.",
+            "English", "Vietnamese")
+        assert report is not None and report.sample == "Electricity"
+
+    @pytest.mark.parametrize("output", [
+        "Marcus ăn hết từng thìa, rồi dừng lại ở cửa bếp.",     # name from the source
+        "Marcus ăn hết từng thìa trên sofa, rồi dừng lại ở cửa.",  # loanword
+        "Marcus ăn hết từng thìa, rồi gọi CEO ở cửa bếp.",      # acronym
+    ])
+    def test_names_loanwords_and_acronyms_pass(self, output):
+        assert detect_source_residue(EN_SOURCE, output, "English", "Vietnamese") is None
+
+    def test_glossary_terms_pass(self):
+        output = "Marcus ăn hết từng thìa Kestrel, rồi dừng lại ở cửa bếp."
+        assert detect_source_residue(EN_SOURCE, output, "English", "Vietnamese") is not None
+        assert detect_source_residue(EN_SOURCE, output, "English", "Vietnamese",
+                                     allowed_terms=["Kestrel"]) is None
+
+    def test_other_targets_are_not_checked(self):
+        output = "Marcus mangea chaque cuillerée, puis Electricity s'arrêta à la porte."
+        assert detect_source_residue(EN_SOURCE, output, "English", "French") is None
+
+    @pytest.mark.asyncio
+    async def test_foreign_word_earns_the_corrective_retry(self, monkeypatch):
+        seen = _stub_adaptive_request(monkeypatch, [
+            "Marcus ăn hết từng thìa, rồi Electricity dừng lại ở cửa bếp.",
+            "Marcus ăn hết từng thìa, rồi dừng lại ở cửa bếp.",
+        ])
+        result = await core_translator.generate_translation_request(
+            EN_SOURCE, "", "", "", source_language="English", target_language="Vietnamese",
+            model="m", llm_client=object())
+        assert result == "Marcus ăn hết từng thìa, rồi dừng lại ở cửa bếp."
+        assert len(seen) == 2 and seen[1]["source_residue_retry"] is True

@@ -97,6 +97,19 @@ def tokens(text: str) -> List[str]:
     return _TOKEN_RE.findall(text)
 
 
+# Loanwords that Vietnamese prose writes in their Latin form. They are not
+# syllables, but a translation that uses them has not left anything behind.
+LOANWORDS = frozenset({
+    "album", "alô", "amip", "axit", "bazơ", "camera", "cappuccino", "casino",
+    "cocktail", "email", "fan", "festival", "file", "game", "gas", "golf",
+    "guitar", "hamburger", "hemoglobin", "internet", "jazz", "karaoke",
+    "laptop", "logo", "menu", "mascara", "online", "oxy", "piano", "pizza",
+    "protein", "radio", "robot", "rock", "salad", "selfie", "show", "sofa",
+    "spa", "studio", "taxi", "tennis", "valse", "video", "virus", "vitamin",
+    "website", "whisky", "wifi", "yoga",
+})
+
+
 def invalid_syllables(text: str, allowed: Iterable[str] = ()) -> List[str]:
     """Tokens of ``text`` that are not Vietnamese syllables, in order, deduplicated.
 
@@ -114,3 +127,15 @@ def invalid_syllables(text: str, allowed: Iterable[str] = ()) -> List[str]:
         if not is_vietnamese_syllable(token):
             out.append(token)
     return out
+
+
+def stray_words(text: str, allowed: Iterable[str] = ()) -> List[str]:
+    """Words of ``text`` that a Vietnamese translation should not contain.
+
+    These are the invalid syllables minus what legitimately stays foreign:
+    words of the ``allowed`` strings (source text, glossary terms), common
+    loanwords, and all-capital Latin words, which are acronyms far more often
+    than leftovers.
+    """
+    return [word for word in invalid_syllables(text, allowed)
+            if word.lower() not in LOANWORDS and not (word.isascii() and word.isupper())]

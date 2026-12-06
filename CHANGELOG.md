@@ -12,6 +12,12 @@ in [docs/changelog-archive.md](docs/changelog-archive.md).
   the chunks left in the source language. Turn it on in the web settings, with
   `--failure-report` on the CLI, or with `WRITE_FAILURE_REPORT` in `.env`.
 
+### Changed
+
+- Vietnamese translations are retried once when a chunk contains words that
+  are not Vietnamese (a few Chinese characters, an English or other foreign
+  word the source never used).
+
 ## 2.0.0 - 2026-11-23
 
 The fork now versions independently of upstream. Its git history was

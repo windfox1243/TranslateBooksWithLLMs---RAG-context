@@ -2,7 +2,8 @@
 
 import pytest
 
-from src.languages.vietnamese import addressing, prompting
+from src.languages import stray_words
+from src.languages.vietnamese import addressing, prompting, syllables
 from src.prompts import prompts
 from src.utils import universal_addressing_engine as engine
 
@@ -50,3 +51,15 @@ def test_prompt_builders_use_the_pack_text():
 def test_style_guardrails_name_no_characters_from_a_specific_book():
     for name in ("Pascal", "Philly", "Frondier"):
         assert name not in prompting.STYLE_GUARDRAILS
+
+
+def test_stray_words_keep_loanwords_acronyms_and_allowed_names():
+    text = "Leo ngồi trên sofa xem TV với Mira, rồi nói whenever và 每当."
+    assert syllables.stray_words(text) == ["Mira", "whenever", "每当"]
+    assert syllables.stray_words(text, allowed=["Mira"]) == ["whenever", "每当"]
+
+
+def test_stray_words_dispatch_by_target_language():
+    assert stray_words("nói whenever", "Vietnamese") == ["whenever"]
+    assert stray_words("nói whenever", "vi-VN") == ["whenever"]
+    assert stray_words("dit whenever", "French") is None

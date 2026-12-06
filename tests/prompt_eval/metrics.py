@@ -140,19 +140,19 @@ def _syllables_apply(case: Case) -> bool:
 
 
 def invalid_tokens(case: Case, out: str) -> list[str]:
-    """Tokens of a Vietnamese output that are not Vietnamese syllables.
+    """Words of a Vietnamese output the language pack rejects (see stray_words).
 
     Anything written in the source, the case's context or allowed_tokens is
     accepted: a name kept as in the source is not an error.
     """
-    from src.languages.vietnamese.syllables import invalid_syllables
+    from src.languages.vietnamese.syllables import stray_words
 
     context = case.context or {}
     allowed = [case.text, case.context_before, case.context_after, *case.allowed_tokens,
                *case.must_keep, *(context.get("characters") or []),
                *(context.get("glossary") or []),
                *[str(v) for v in (case.prompt_options.get("glossary_terms") or {}).values()]]
-    return invalid_syllables(out, allowed)
+    return stray_words(out, allowed)
 
 
 def details(case: Case, extracted: Optional[str]) -> dict:
