@@ -29,6 +29,11 @@ from typing import Callable, Dict, Mapping, Optional
 from .exceptions import RateLimitError
 from .key_pool import KeyPool
 
+# Slack subtracted before rounding a remaining cooldown up to whole seconds
+# (see handle_rate_limit). Far above float error, far below anything a server
+# would notice.
+_CEIL_TOLERANCE_S = 1e-6
+
 
 def is_retryable_http_status(status_code: int) -> bool:
     """Whether an HTTP status is worth retrying with the same request.
@@ -159,7 +164,7 @@ async def handle_rate_limit(
     # Round up: the cooldown is measured from a monotonic timestamp, so a
     # 7 s Retry-After reads as 6.99... a moment later. Truncating would retry
     # up to a second before the server allows it.
-    sleep_for = max(math.ceil(remaining) if remaining > 0 else wait_time, 1)
+    sleep_for = max(math.ceil(remaining - _CEIL_TOLERANCE_S) if remaining > 0 else wait_time, 1)
     _log(
         log_callback,
         "llm_rate_limit",
