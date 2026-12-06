@@ -8,6 +8,8 @@ in [docs/changelog-archive.md](docs/changelog-archive.md).
 ### Added
 
 - Markdown (`.md`, `.markdown`) files can be translated with their structure kept.
+- FictionBook 2 (`.fb2`) files can be translated into a new `.fb2` with their
+  structure, ids, links and images kept.
 - Opt-in failure report: a finished job can write `<output>.report.txt` listing
   the chunks left in the source language. Turn it on in the web settings, with
   `--failure-report` on the CLI, or with `WRITE_FAILURE_REPORT` in `.env`.
