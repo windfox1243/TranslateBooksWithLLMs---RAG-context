@@ -30,7 +30,7 @@ from .txt_adapter import TxtAdapter
 
 # Formats translated by their own pipeline instead of GenericTranslator. That
 # translator registers the job; these pipelines only write chunks to it.
-_LEGACY_PIPELINE_TYPES = frozenset({'epub', 'docx'})
+_LEGACY_PIPELINE_TYPES = frozenset({'epub', 'docx', 'fb2'})
 
 
 def _register_job_if_missing(
@@ -45,7 +45,7 @@ def _register_job_if_missing(
 
     The web handler registers every job before it calls translate_file, but
     the CLI does not, and without a translation_jobs row every chunk write of
-    the EPUB and DOCX pipelines fails its foreign key.
+    the EPUB, DOCX and FB2 pipelines fails its foreign key.
     """
     get_job = getattr(checkpoint_manager, 'get_job', None)
     start_job = getattr(checkpoint_manager, 'start_job', None)

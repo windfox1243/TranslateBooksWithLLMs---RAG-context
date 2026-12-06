@@ -378,3 +378,15 @@ class TestRouting:
         bad = tmp_path / "b.fb2"
         bad.write_bytes(b"<html><body>nope</body></html>")
         assert not handler._validate_fb2_file(bad).is_valid
+
+
+@pytest.mark.asyncio
+async def test_cli_job_is_registered(tmp_path, cm, fake_llm):
+    """The CLI does not register jobs; translate_file does it for FB2 too."""
+    stop = {"n": 2}
+    result, _ = await _run(tmp_path, _source_bytes(), cm=cm, job_id="cli_fb2_job",
+                           check_interruption=lambda: len(fake_llm) >= stop["n"])
+    assert result is False
+    job = cm.get_job("cli_fb2_job")
+    assert job is not None and job["file_type"] == "fb2"
+    assert cm.load_xhtml_partial_state("cli_fb2_job", "in.fb2") is not None
