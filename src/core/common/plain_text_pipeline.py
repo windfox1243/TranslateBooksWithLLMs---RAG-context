@@ -21,6 +21,11 @@ from src.common.cjk_punctuation import (
 )
 from src.core.chunking.decorative_separator import is_decorative_separator
 from src.core.chunking.token_chunker import TokenChunker
+from src.core.common.emphasis_markers import (
+    is_bare_marker,
+    remove_markers,
+    strip_markers,
+)
 from src.core.common.parallel import aclosing, iter_ordered_concurrent
 from src.core.common.resume_context import (
     EMPTY_RESUME_CONTEXT,
@@ -50,9 +55,23 @@ _RESPLIT_REGEX = re.compile(r"\n{2,}")
 # A blank line inside one source paragraph (code in a <pre> block).
 _INNER_BLANK_LINE_REGEX = re.compile(r"\n[ \t]*\n")
 _MARKUP_TAG_REGEX = re.compile(r"</?[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*?)?/?>")
+# Closing emphasis markers at the start of a sentence piece (keep_emphasis).
+_LEADING_CLOSERS_REGEX = re.compile(r"\A((?:</(?:i|em)>)+)\s*", re.IGNORECASE)
 
 
-def strip_hallucinated_markup(translated: str, source: str) -> str:
+def plain_text_keep_emphasis(prompt_options: Optional[Dict[str, Any]]) -> bool:
+    """True when EPUB Plain Text Mode should carry <i>/<em> as literal markers.
+
+    The option only means something together with plain_text_mode; the
+    format gate (EPUB only) is applied in translate_file.
+    """
+    from src.prompts.prompts import PLAIN_TEXT_KEEP_EMPHASIS_OPTION
+    options = prompt_options or {}
+    return bool(options.get("plain_text_mode")) and (
+        options.get(PLAIN_TEXT_KEEP_EMPHASIS_OPTION) is True)
+
+
+def strip_hallucinated_markup(translated: str, source: str, keep_emphasis: bool = False) -> str:
     """Remove HTML-like tags the model invented in Plain Text Mode.
 
     Plain Text Mode never sends markup to the LLM, so a tag in the output is
@@ -60,10 +79,39 @@ def strip_hallucinated_markup(translated: str, source: str) -> str:
     <sup>...</sup>). Only the tags are dropped; their inner text is kept.
     Chunks whose source legitimately contains '<' (code samples inside <pre>
     blocks) are left untouched to avoid damaging real content.
+
+    With keep_emphasis the source carries <i>/<em> markers on purpose: they do
+    not count as a '<' of the source, and bare markers in the translation are
+    kept (validated per paragraph at rebuild); every other tag still goes.
     """
-    if "<" not in translated or "<" in source:
+    if not keep_emphasis:
+        if "<" not in translated or "<" in source:
+            return translated
+        return _MARKUP_TAG_REGEX.sub("", translated)
+    if "<" not in translated or "<" in strip_markers(source):
         return translated
-    return _MARKUP_TAG_REGEX.sub("", translated)
+    return _MARKUP_TAG_REGEX.sub(
+        lambda m: m.group(0) if is_bare_marker(m.group(0)) else "", translated)
+
+
+def _reattach_leading_closers(sentences: List[str]) -> List[str]:
+    """Move closing emphasis markers that open a sentence onto the one before.
+
+    The sentence splitter cuts right after the terminator, so
+    "<i>Hello.</i> Next" becomes "<i>Hello." + "</i> Next"; rejoined with a
+    space that puts the space inside the span. The closer belongs to the
+    sentence it closes.
+    """
+    out: List[str] = []
+    for sentence in sentences:
+        match = _LEADING_CLOSERS_REGEX.match(sentence)
+        if match and out:
+            out[-1] += match.group(1)
+            sentence = sentence[match.end():]
+            if not sentence:
+                continue
+        out.append(sentence)
+    return out
 
 
 def _split_translated_back_to_paragraphs(translated_text: str) -> List[str]:
@@ -100,9 +148,15 @@ def build_plain_segments(
     max_tokens_per_chunk: int,
     paragraph_kinds: Optional[List[str]] = None,
     chapter_mode: bool = False,
+    keep_emphasis: bool = False,
 ) -> List[Dict[str, Any]]:
     """
     Group source paragraphs into translation segments that track their indices.
+
+    keep_emphasis: the paragraphs carry emphasis markers; an oversized one is
+    split so that a closing marker stays with the sentence it closes. A span
+    can still straddle two pieces; the joined paragraph is validated at
+    rebuild time.
 
     Each segment is {'indices': [int, ...], 'text': str, 'partial': bool}:
     - whole-paragraph segments cover consecutive non-empty paragraphs joined
@@ -218,6 +272,8 @@ def build_plain_segments(
                 })
                 continue
             sentences = chunker.split_paragraph_into_sentences(text)
+            if keep_emphasis:
+                sentences = _reattach_leading_closers(sentences)
             if len(sentences) > 1:
                 pieces = chunker._chunk_units(sentences, separator=" ")
             else:
@@ -315,6 +371,7 @@ async def translate_paragraphs_plain(
     global_chunk_offset: int = 0,
     paragraph_kinds: Optional[List[str]] = None,
     continuation_base_id: Optional[str] = None,
+    keep_emphasis: bool = False,
 ) -> Tuple[List[str], TranslationMetrics, bool]:
     """
     Translate a list of plain-text paragraphs without placeholder preservation.
@@ -338,6 +395,11 @@ async def translate_paragraphs_plain(
         checkpoint_manager, translation_id: optional persistence for context
             snapshots in EPUB/DOCX Plain Text Mode.
         global_chunk_offset: index offset used when an EPUB has several files.
+        keep_emphasis: the paragraphs carry literal <i>/<em> markers (EPUB
+            Plain Text Mode with plain_text_keep_emphasis). The markers are let
+            through the post-processing and ignored by the residue check and
+            the context analysis; every other tag the model adds is still
+            stripped. Only the EPUB adapter passes it.
 
     Returns:
         (translated_paragraphs, stats, was_interrupted)
@@ -356,6 +418,7 @@ async def translate_paragraphs_plain(
         max_tokens_per_chunk,
         paragraph_kinds=paragraph_kinds,
         chapter_mode=chapter_mode,
+        keep_emphasis=keep_emphasis,
     )
 
     if chapter_mode and log_callback:
@@ -642,6 +705,11 @@ async def translate_paragraphs_plain(
     # (Ported from upstream 36cf9e12.)
     raw_fallback_calls = 0
 
+    def _without_markers(text: str) -> str:
+        # Emphasis markers are latin "words" on both sides, not leftover
+        # source text, and they split names the context lookups match on.
+        return remove_markers(text) if keep_emphasis else text
+
     def _count_raw_fallback():
         nonlocal raw_fallback_calls
         raw_fallback_calls += 1
@@ -683,7 +751,7 @@ async def translate_paragraphs_plain(
                 translation_id=translation_id or "",
                 llm_client=llm_client,
                 model_name=model_name,
-                source_text=main_content,
+                source_text=_without_markers(main_content),
                 source_language=source_language,
                 target_language=target_language,
                 local_index=i,
@@ -722,7 +790,7 @@ async def translate_paragraphs_plain(
             translation_id=translation_id or "",
             db=voice_db,
             context_session=context_session,
-            source_text=main_content,
+            source_text=_without_markers(main_content),
             source_language=source_language,
             target_language=target_language,
             chunk_index=voice_chunk_index,
@@ -951,7 +1019,7 @@ async def translate_paragraphs_plain(
                     else:
                         cleaned = clean_translated_text(value, target_language=target_language)
                     cleaned = strip_hallucinated_markup(
-                        cleaned, chunks[i].get('main_content', ''))
+                        cleaned, chunks[i].get('main_content', ''), keep_emphasis)
                     cleaned = reattach_paragraph_closing_punctuation(
                         cleaned, chunks[i].get('main_content', ''))
                     translated_parts[i] = cleaned
@@ -961,7 +1029,8 @@ async def translate_paragraphs_plain(
                     # resume or a retry pass translate it again.
                     # (Ported from upstream c2330c52.)
                     residue = detect_blocking_residue(
-                        main_content, cleaned, source_language, target_language)
+                        _without_markers(main_content), _without_markers(cleaned),
+                        source_language, target_language)
                     if residue is not None:
                         if log_callback:
                             log_callback(
@@ -1092,12 +1161,13 @@ async def translate_paragraphs_plain(
                 else:
                     cleaned = clean_translated_text(value, target_language=target_language)
                 cleaned = strip_hallucinated_markup(
-                    cleaned, chunks[i].get('main_content', ''))
+                    cleaned, chunks[i].get('main_content', ''), keep_emphasis)
                 cleaned = reattach_paragraph_closing_punctuation(
                     cleaned, chunks[i].get('main_content', ''))
                 translated_parts[i] = cleaned
                 residue = detect_blocking_residue(
-                    main_content, cleaned, source_language, target_language)
+                    _without_markers(main_content), _without_markers(cleaned),
+                    source_language, target_language)
                 if residue is not None:
                     # Still source text after the retry: keep the answer, the
                     # chunk stays failed for a resume.

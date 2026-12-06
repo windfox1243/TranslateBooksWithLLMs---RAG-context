@@ -226,6 +226,7 @@ async def translate_epub_file(
                 log_callback,
                 plain_text_mode=plain_text_mode,
                 chapter_mode=chapter_mode,
+                keep_emphasis=_keeps_emphasis(prompt_options),
             )
 
             # 2.5. Restore checkpoint if resuming
@@ -921,12 +922,15 @@ async def _precount_chunks(
     log_callback: Optional[Callable] = None,
     plain_text_mode: bool = False,
     chapter_mode: bool = False,
+    keep_emphasis: bool = False,
 ) -> ChunkPrecount:
     """
     Pre-count chunks across all XHTML files for accurate progress tracking.
 
     When plain_text_mode is True, counts chunks using the plain-text pipeline (paragraphs
     joined by \\n\\n then chunked by TokenChunker) instead of the HTML-aware chunker.
+    keep_emphasis extracts the paragraphs with their italics markers, exactly as
+    the plain path sends them, so the counts match what is sent.
 
     Returns:
         A ChunkPrecount (total_chunks, chunks_per_file, text_free_chunks).
@@ -959,6 +963,7 @@ async def _precount_chunks(
                     doc_root,
                     max_tokens_per_chunk,
                     chapter_mode=chapter_mode,
+                    keep_emphasis=keep_emphasis,
                 )
                 chunks_per_file.append(chunk_count)
                 total_chunks += chunk_count
@@ -1002,10 +1007,30 @@ async def _precount_chunks(
     return ChunkPrecount(total_chunks, chunks_per_file, text_free_chunks)
 
 
+def _log_emphasis_summary(totals, log_callback) -> None:
+    """One book-level line for Plain Text Mode italics (files of this pass)."""
+    if not (log_callback and totals and totals.get("source_spans")):
+        return
+    recovered = totals.get("recovered_spans", 0)
+    recovered_note = f"{recovered} recovered from Markdown *...*, " if recovered else ""
+    log_callback(
+        "plain_text_emphasis_summary",
+        f"Italics kept: {totals.get('kept_spans', 0)}/{totals['source_spans']} spans "
+        f"({recovered_note}{totals.get('rejected_paragraphs', 0)} paragraphs "
+        f"fell back to plain)")
+
+
+def _keeps_emphasis(prompt_options) -> bool:
+    """Plain Text Mode with the keep-italics option on."""
+    from src.core.common.plain_text_pipeline import plain_text_keep_emphasis
+    return plain_text_keep_emphasis(prompt_options)
+
+
 def _precount_chunks_plain_text(
     doc_root,
     max_tokens_per_chunk: int,
     chapter_mode: bool = False,
+    keep_emphasis: bool = False,
 ) -> int:
     """
     Count chunks for one XHTML file using the plain-text-mode pipeline.
@@ -1022,7 +1047,8 @@ def _precount_chunks_plain_text(
         if body is None:
             return 0
 
-        paragraphs, paragraph_tags, _, _ = extract_plain_paragraphs(body)
+        paragraphs, paragraph_tags, _, _ = extract_plain_paragraphs(
+            body, keep_emphasis=keep_emphasis)
         if not paragraphs:
             return 0
 
@@ -1031,6 +1057,7 @@ def _precount_chunks_plain_text(
             max_tokens_per_chunk,
             paragraph_kinds=paragraph_tags,
             chapter_mode=chapter_mode,
+            keep_emphasis=keep_emphasis,
         ))
     except Exception:
         return 0
@@ -1133,6 +1160,7 @@ async def _process_all_content_files(
             log_callback,
             plain_text_mode=plain_text_mode,
             chapter_mode=chapter_mode,
+            keep_emphasis=_keeps_emphasis(prompt_options),
         )
     total_chunks, chunks_per_file = precomputed_chunk_counts[:2]
     chunks_per_file = list(chunks_per_file)
@@ -1340,6 +1368,8 @@ async def _process_all_content_files(
                 failed_chunks=accumulated_stats.failed_chunks,
                 epub_accumulated_stats=_snapshot_accumulated_stats(accumulated_stats),
             )
+
+    _log_emphasis_summary(accumulated_stats.emphasis, log_callback)
 
     # Final progress
     return {

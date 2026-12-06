@@ -72,6 +72,11 @@ function getTranslationConfig(file) {
         // being refined a second time by the refine-after workflow.
         refine: false,
         plain_text_mode: DomHelpers.getElement('plainTextMode')?.checked || false,
+        // Sub-option of Plain Text Mode: ignored while the parent is off
+        plain_text_keep_emphasis: Boolean(
+            DomHelpers.getElement('plainTextMode')?.checked
+            && DomHelpers.getElement('plainTextKeepEmphasis')?.checked
+        ),
         chapter_mode: DomHelpers.getElement('chapterMode')?.checked || false,
         custom_instruction_file: DomHelpers.getValue('customInstructionSelect') || '',
         novel_context_file: DomHelpers.getValue('novelContextSelect') || '',

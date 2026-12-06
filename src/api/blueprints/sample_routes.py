@@ -31,7 +31,11 @@ from src.core.llm.generation_controls import resolve_thinking_controls
 from src.core.pricing.pricing_data import get_default_pricing
 from src.core.sampling import cap_chunk_text, select_sample_indices
 from src.core.text_processor import split_text_into_chunks
-from src.prompts.prompts import generate_refinement_prompt, generate_translation_prompt
+from src.prompts.prompts import (
+    PLAIN_TEXT_KEEP_EMPHASIS_OPTION,
+    generate_refinement_prompt,
+    generate_translation_prompt,
+)
 from src.utils.custom_instructions import is_safe_filename, load_custom_instructions
 from src.utils.file_detector import detect_file_type
 from src.utils.language_detector import LanguageDetector
@@ -86,6 +90,10 @@ def _extract_plain_text(file_path: str, file_type: str) -> str:
         return _extract_epub_text(file_path)
     if ft == "docx":
         return _extract_docx_text(file_path)
+    if ft == "fb2":
+        from src.core.fb2.document import extract_plain_text
+        with open(file_path, "rb") as f:
+            return extract_plain_text(f.read())
     raise ValueError(f"Unsupported file type for sampling: {file_type}")
 
 
@@ -889,7 +897,10 @@ def create_sample_blueprint(sample_state_manager, socketio=None, output_dir=".")
         #  - `items` missing → fall back to the legacy auto-sampling path.
         warnings: List[Dict[str, Any]] = []
         client_items = data.get("items")
-        prompt_options = data.get("prompt_options") or {}
+        prompt_options = dict(data.get("prompt_options") or {})
+        # Samples are extracted without italics markers, so the keep-italics
+        # prompt rule (EPUB Plain Text Mode only) never applies here.
+        prompt_options.pop(PLAIN_TEXT_KEEP_EMPHASIS_OPTION, None)
         try:
             if client_items is not None:
                 if not isinstance(client_items, list) or not client_items:

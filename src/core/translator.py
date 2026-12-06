@@ -21,6 +21,7 @@ from src.config import (
     TRANSLATE_TAG_IN,
     TRANSLATE_TAG_OUT,
 )
+from src.core.common.emphasis_markers import remove_markers
 from src.core.common.source_residue import (
     detect_source_residue,
     residue_log_message,
@@ -39,6 +40,7 @@ from src.core.editor.prompting import (
 from src.core.editor.unit_repair import UNIT_REPAIR_KIND
 from src.core.llm.call_ledger import PURPOSE_EDITOR, PURPOSE_REFINEMENT, llm_purpose
 from src.prompts.prompts import (
+    PLAIN_TEXT_KEEP_EMPHASIS_OPTION,
     REFLECTION_CONTRACT_VERSION,
     REFLECTION_JSON_TAG_IN,
     REFLECTION_JSON_TAG_OUT,
@@ -142,6 +144,10 @@ def _build_chunk_glossary_block(
     terms = prompt_options.get("glossary_terms")
     if not terms:
         return ""
+    if prompt_options.get(PLAIN_TEXT_KEEP_EMPHASIS_OPTION) is True:
+        # EPUB Plain Text Mode with italics markers: a marker inside a term
+        # ("Lord <i>Kar</i>") must not hide it from matching.
+        chunk_content = remove_markers(chunk_content)
     try:
         from src.core.glossary import (
             GlossaryConfig,
@@ -780,7 +786,14 @@ async def _retry_on_source_residue(
     # coined words): never treat them as leftover lowercase words (#353).
     glossary_terms = (prompt_options or {}).get('glossary_terms') or {}
     allowed_terms = [*glossary_terms.keys(), *glossary_terms.values()]
-    report = detect_source_residue(main_content, translated_text, source_language,
+    # Italics markers (EPUB Plain Text Mode) are latin "words" on both sides,
+    # not leftover source text: scan without them.
+    keep_emphasis = (prompt_options or {}).get(PLAIN_TEXT_KEEP_EMPHASIS_OPTION) is True
+
+    def _scan(text: str) -> str:
+        return remove_markers(text) if keep_emphasis else text
+
+    report = detect_source_residue(_scan(main_content), _scan(translated_text), source_language,
                                    target_language, allowed_terms=allowed_terms)
     if report is None:
         return translated_text
@@ -812,7 +825,7 @@ async def _retry_on_source_residue(
         if retry_ok and not first_ok:
             return retried
 
-    retry_report = detect_source_residue(main_content, retried, source_language,
+    retry_report = detect_source_residue(_scan(main_content), _scan(retried), source_language,
                                          target_language, allowed_terms=allowed_terms)
     if residue_score(retry_report) < residue_score(report):
         if log_callback and retry_report is None:

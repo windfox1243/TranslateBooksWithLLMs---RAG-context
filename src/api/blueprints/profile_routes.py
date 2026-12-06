@@ -49,6 +49,7 @@ BOOLEAN_FIELDS = {
     "bypass_context_gating",
     "reflection_mode",
     "plain_text_mode",
+    "plain_text_keep_emphasis",
     "chapter_mode",
     "auto_pause_on_rate_limit",
     "tts_enabled",

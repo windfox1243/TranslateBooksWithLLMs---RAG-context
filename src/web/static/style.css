@@ -483,6 +483,21 @@ body {
     margin-bottom: 0;
 }
 
+/* Dependent option nested under its parent (e.g. Keep italics under Plain
+   Text Mode). Dimmed and not clickable while the parent is off. */
+.option-item--sub {
+    margin-top: -8px;
+    margin-left: 26px;
+}
+
+.option-item--disabled {
+    opacity: 0.5;
+}
+
+.option-item--disabled .option-item__label {
+    cursor: not-allowed;
+}
+
 .option-item__label {
     display: flex;
     align-items: flex-start;

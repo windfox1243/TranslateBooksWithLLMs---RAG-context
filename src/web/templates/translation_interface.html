@@ -469,9 +469,9 @@
                         <span class="material-symbols-outlined">cloud_upload</span>
                     </div>
                     <h3 data-i18n="translation:drop_files_title">Drop files to translate</h3>
-                    <p data-i18n="translation:drop_files_support">Support for TXT, EPUB, SRT, and DOCX</p>
+                    <p data-i18n="translation:drop_files_support">Support for TXT, Markdown, EPUB, SRT, DOCX, and FB2</p>
                     <div class="browse-btn" data-i18n="translation:browse_files">Browse Files</div>
-                    <input type="file" id="fileInput" accept=".txt,.md,.markdown,.epub,.srt,.docx" style="display: none;" onchange="handleFileSelect(event)" multiple>
+                    <input type="file" id="fileInput" accept=".txt,.md,.markdown,.epub,.srt,.docx,.fb2" style="display: none;" onchange="handleFileSelect(event)" multiple>
                 </div>
 
                 <!-- File Upload Area (Refine, secondary) -->
@@ -1110,6 +1110,20 @@
                                 <span class="option-item__title" data-i18n="settings:option_plain_text_title">Plain Text Mode (EPUB / DOCX)</span>
                                 <p class="option-item__description" data-i18n-html="settings:option_plain_text_description">
                                     Very well suited to simple novels and plain prose where structure matters less than reading the translated text. Only paragraph text is sent to the LLM, inline styles and complex markup are dropped. Headings, lists and blockquotes are kept; images stay in the output and are regrouped at the end of their original paragraph. Faster and far more reliable on small or local LLMs that struggle with <code>[id0]</code> placeholders. Less ideal for technical books, illustrated guides or anything where layout carries meaning. Only applies to EPUB and DOCX files.
+                                </p>
+                            </div>
+                        </label>
+                    </div>
+
+                    <!-- Keep italics: sub-option of Plain Text Mode, enabled only while
+                         it is checked (settings-manager.js toggles disabled + dimming). -->
+                    <div class="option-item option-item--sub option-item--disabled" id="plainTextKeepEmphasisItem">
+                        <label class="option-item__label">
+                            <input type="checkbox" id="plainTextKeepEmphasis" disabled>
+                            <div>
+                                <span class="option-item__title" data-i18n="settings:option_plain_text_keep_emphasis_title">Keep italics</span>
+                                <p class="option-item__description" data-i18n-html="settings:option_plain_text_keep_emphasis_description">
+                                    Keeps italics (<code>&lt;i&gt;</code>, <code>&lt;em&gt;</code>) from EPUB files. The LLM receives them as markers; any paragraph where they come back broken is written without italics, as before. EPUB only for now.
                                 </p>
                             </div>
                         </label>
