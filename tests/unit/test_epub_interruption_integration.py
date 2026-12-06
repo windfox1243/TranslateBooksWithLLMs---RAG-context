@@ -73,13 +73,15 @@ def temp_epub_dir(tmp_path):
     oebps_dir = epub_dir / "OEBPS"
     oebps_dir.mkdir()
 
+    # The headings are long enough for the fixed mock reply to pass the
+    # runaway guard once a failed chunk is translated block by block.
     # Create sample XHTML files with more content
     chapter1 = oebps_dir / "chapter1.xhtml"
     chapter1.write_text(f'''<?xml version="1.0" encoding="utf-8"?>
     <html xmlns="http://www.w3.org/1999/xhtml">
         <head><title>Chapter 1</title></head>
         <body>
-            <h1>Chapter 1</h1>
+            <h1>Chapter 1: The Keeper of the Northern Lighthouse</h1>
             {_generate_chapter_content(1)}
         </body>
     </html>
@@ -90,7 +92,7 @@ def temp_epub_dir(tmp_path):
     <html xmlns="http://www.w3.org/1999/xhtml">
         <head><title>Chapter 2</title></head>
         <body>
-            <h1>Chapter 2</h1>
+            <h1>Chapter 2: The Keeper of the Northern Lighthouse</h1>
             {_generate_chapter_content(2)}
         </body>
     </html>
@@ -101,7 +103,7 @@ def temp_epub_dir(tmp_path):
     <html xmlns="http://www.w3.org/1999/xhtml">
         <head><title>Chapter 3</title></head>
         <body>
-            <h1>Chapter 3</h1>
+            <h1>Chapter 3: The Keeper of the Northern Lighthouse</h1>
             {_generate_chapter_content(3)}
         </body>
     </html>
