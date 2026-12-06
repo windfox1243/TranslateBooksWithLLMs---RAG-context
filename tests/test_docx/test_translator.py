@@ -358,10 +358,11 @@ class TestTranslateDocxFile:
         doc.save(input_path)
 
         output_path = os.path.join(temp_dir, 'translated_multi_para.docx')
-        # The text-survival guard rejects a reply far shorter than its source:
-        # answer the ten paragraphs with a reply of comparable length.
+        # The mock drops every placeholder, so the chunk is translated one
+        # paragraph at a time: answer each with a reply of comparable length
+        # (the text-survival guard rejects one far shorter or far longer).
         mock_llm_provider.translation_prefix = (
-            "[TRANSLATED] " + "Paragraphe traduit avec du contenu. " * 5
+            "[TRANSLATED] Paragraphe traduit avec du contenu."
         )
 
         result = await translate_docx_file(
