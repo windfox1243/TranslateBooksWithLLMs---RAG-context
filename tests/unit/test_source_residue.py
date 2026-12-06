@@ -339,3 +339,42 @@ class TestForeignWordResidue:
             model="m", llm_client=object())
         assert result == "Marcus ăn hết từng thìa, rồi dừng lại ở cửa bếp."
         assert len(seen) == 2 and seen[1]["source_residue_retry"] is True
+
+
+class TestResidueReviewEvent:
+    """A chunk kept with a retry-only finding is announced for the report."""
+
+    @staticmethod
+    async def _translate(answers, monkeypatch, log):
+        _stub_adaptive_request(monkeypatch, answers)
+        return await core_translator.generate_translation_request(
+            EN_SOURCE, "", "", "", source_language="English", target_language="Vietnamese",
+            model="m", llm_client=object(), log_callback=log)
+
+    @pytest.mark.asyncio
+    async def test_kept_stray_word_is_announced_with_its_data(self, monkeypatch):
+        from src.core.failure_report import RESIDUE_REVIEW_TYPE
+        events = []
+        bad = "Marcus ăn hết từng thìa, rồi desde dừng lại ở cửa bếp."
+        result = await self._translate([bad, bad], monkeypatch,
+                                       lambda key, msg="", data=None: events.append((key, data)))
+        assert result == bad
+        reviews = [data for key, data in events if key == "source_residue_review"]
+        assert reviews == [{"type": RESIDUE_REVIEW_TYPE, "kind": "foreign", "sample": "desde",
+                            "source_snippet": EN_SOURCE}]
+
+    @pytest.mark.asyncio
+    async def test_recovered_chunk_is_not_announced(self, monkeypatch):
+        events = []
+        await self._translate(["Marcus ăn hết từng thìa, rồi desde dừng lại ở cửa bếp.",
+                               "Marcus ăn hết từng thìa, rồi dừng lại ở cửa bếp."],
+                              monkeypatch, lambda key, msg="", data=None: events.append(key))
+        assert "source_residue_review" not in events
+        assert "source_residue_recovered" in events
+
+    @pytest.mark.asyncio
+    async def test_two_argument_callback_still_gets_the_message(self, monkeypatch):
+        keys = []
+        bad = "Marcus ăn hết từng thìa, rồi desde dừng lại ở cửa bếp."
+        await self._translate([bad, bad], monkeypatch, lambda key, msg: keys.append(key))
+        assert "source_residue_review" in keys

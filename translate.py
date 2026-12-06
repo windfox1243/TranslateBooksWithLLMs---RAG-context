@@ -36,6 +36,7 @@ from src.config import (
     WRITE_FAILURE_REPORT,
 )
 from src.core.adapters import refine_file, translate_file
+from src.core.failure_report import ResidueReviewCollector
 from src.persistence.checkpoint_manager import CheckpointManager
 from src.tts.tts_config import (
     TTS_BITRATE,
@@ -50,7 +51,8 @@ from src.utils.notifier import EVENT_FAILURE, EVENT_SUCCESS, notify
 from src.utils.unified_logger import LogType, setup_cli_logger
 
 
-def _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger):
+def _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger,
+                              residue_reviews=None):
     """Write '<output>.report.txt' when --failure-report is on.
 
     A failure to write it is logged and never changes the exit status.
@@ -69,6 +71,7 @@ def _write_cli_failure_report(args, success, checkpoint_manager, translation_id,
             model=args.model,
             checkpoint_manager=checkpoint_manager,
             translation_id=translation_id,
+            residue_reviews=residue_reviews,
         )
     except Exception as e:
         logger.warning(f"Could not write the failure report: {e}")
@@ -267,7 +270,10 @@ if __name__ == "__main__":
         })
 
     # Create legacy callback for backward compatibility
-    log_callback = logger.create_legacy_callback()
+    # Chunks kept with residue after their retry reach the failure report
+    # through the log; see src.core.failure_report.ResidueReviewCollector.
+    residue_reviews = ResidueReviewCollector()
+    log_callback = residue_reviews.wrap(logger.create_legacy_callback())
 
     # Create stats callback to update logger progress
     def stats_callback(stats: dict):
@@ -365,7 +371,8 @@ if __name__ == "__main__":
                 parallel_workers=args.parallel
             ))
             if args.failure_report:
-                _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger)
+                _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger,
+                                          residue_reviews=residue_reviews.items)
             _exit_unless_succeeded(success, args, start_time, logger)
 
             logger.info("Translation Completed Successfully", LogType.TRANSLATION_END, {
