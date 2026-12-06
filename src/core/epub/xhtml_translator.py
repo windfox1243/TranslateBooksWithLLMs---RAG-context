@@ -80,6 +80,7 @@ from .exceptions import BodyExtractionError, XmlParsingError
 from .html_chunker import HtmlChunker
 from .html_utils import is_text_free_chunk
 from .placeholder_validator import PlaceholderValidator
+from .tag_classifier import is_block_boundary_markup
 from .tag_preservation import TagPreserver
 from .text_survival import text_survival_problem
 from .translation_metrics import TranslationMetrics
@@ -495,6 +496,29 @@ async def translate_chunk_with_fallback(
             # Continue to next retry attempt
 
     # ==========================================================================
+    # BLOCKS APART: a chunk of several blocks is translated block by block,
+    # so Phase 2 can never move text from one paragraph into another.
+    # (Ported from upstream d660e553.)
+    # ==========================================================================
+    split = await _translate_blocks_apart(
+        chunk_text, local_tag_map, source_language, target_language, model_name,
+        llm_client, stats, log_callback, max_retries, context_manager,
+        placeholder_format, prompt_options,
+    )
+    if split is not None:
+        result = placeholder_mgr.restore_to_global(split, global_indices)
+        stats.record_processed()
+        if not split.succeeded:
+            stats.fallback_used += 1
+        else:
+            stats.successful_after_retry += 1
+            if split.quality_status == "review_required":
+                stats.review_required_chunks += 1
+        return _ChunkTranslationOutcome(
+            result, succeeded=split.succeeded, quality_status=split.quality_status,
+        )
+
+    # ==========================================================================
     # PHASE 2: TOKEN ALIGNMENT FALLBACK
     # ==========================================================================
     from src.config import EPUB_TOKEN_ALIGNMENT_ENABLED
@@ -593,6 +617,84 @@ async def translate_chunk_with_fallback(
     result_final = placeholder_mgr.restore_to_global(chunk_text, global_indices)
     stats.record_processed()  # Mark chunk as fully processed (even on failure)
     return _ChunkTranslationOutcome(result_final, succeeded=False)
+
+
+async def _translate_blocks_apart(
+    chunk_text: str,
+    local_tag_map: Dict[str, str],
+    source_language: str,
+    target_language: str,
+    model_name: str,
+    llm_client: Any,
+    stats: TranslationMetrics,
+    log_callback: Optional[Callable],
+    max_retries: int,
+    context_manager: Optional[AdaptiveContextManager],
+    placeholder_format: Optional[Tuple[str, str]],
+    prompt_options: Optional[Dict],
+) -> Optional['_ChunkTranslationOutcome']:
+    """Translate each block of a failed chunk on its own; None for one block.
+
+    The chunk is cut around its block-boundary placeholders, which are kept
+    verbatim. Each block keeps only its own inline placeholders, renumbered
+    0, 1, 2... for the request, and goes through the whole fallback on its
+    own: Phase 2 can then only reposition a lost placeholder inside the
+    block it belongs to. A block holds no boundary placeholder, so it is
+    never split again.
+
+    Returns the joined text with the chunk's local placeholders, succeeded
+    only when every block was. The per-block counters are merged into
+    ``stats``, except the processed and fallback counts, which the caller
+    records once for the whole chunk.
+    """
+    if placeholder_format is None:
+        fmt = PlaceholderFormat.from_config()
+        placeholder_format = (fmt.prefix, fmt.suffix)
+    prefix, suffix = placeholder_format
+    boundaries = [ph for ph, markup in local_tag_map.items() if is_block_boundary_markup(markup)]
+    if not boundaries:
+        return None
+    # Even positions: text between boundaries; odd positions: the boundaries.
+    parts = re.split("(" + "|".join(re.escape(ph) for ph in boundaries) + ")", chunk_text)
+    placeholder_re = re.compile(rf"{re.escape(prefix)}(\d+){re.escape(suffix)}")
+    blocks = [i for i in range(0, len(parts), 2) if placeholder_re.sub("", parts[i]).strip()]
+    if len(blocks) < 2:
+        return None
+
+    if log_callback:
+        log_callback("blocks_apart",
+                     f"🧩 Placeholders lost in a chunk of {len(blocks)} blocks - "
+                     "translating each block on its own")
+    succeeded = True
+    review_required = False
+    for i in blocks:
+        own = [int(n) for n in placeholder_re.findall(parts[i])]
+        piece = parts[i]
+        for j, n in enumerate(own):
+            piece = piece.replace(f"{prefix}{n}{suffix}", f"__BLOCK_{j}__", 1)
+        for j in range(len(own)):
+            piece = piece.replace(f"__BLOCK_{j}__", f"{prefix}{j}{suffix}")
+        piece_map = {f"{prefix}{j}{suffix}": local_tag_map[f"{prefix}{n}{suffix}"]
+                     for j, n in enumerate(own)}
+        block_stats = TranslationMetrics()
+        # global_indices=own maps the block's placeholders back to the
+        # chunk's local numbering.
+        translated = await translate_chunk_with_fallback(
+            piece, piece_map, own, source_language, target_language, model_name,
+            llm_client, block_stats, log_callback=log_callback,
+            max_retries=max_retries, context_manager=context_manager,
+            placeholder_format=placeholder_format, prompt_options=prompt_options,
+        )
+        # Per-chunk counters are recorded once by the caller, not per block.
+        for counter in ('processed_chunks', 'fallback_used', 'review_required_chunks',
+                        'successful_first_try', 'successful_after_retry'):
+            setattr(block_stats, counter, 0)
+        stats.merge(block_stats)
+        parts[i] = str(translated)
+        succeeded = succeeded and translated.succeeded
+        review_required = review_required or translated.quality_status == "review_required"
+    quality_status = "review_required" if succeeded and review_required else None
+    return _ChunkTranslationOutcome("".join(parts), succeeded, quality_status=quality_status)
 
 
 class _ChunkTranslationOutcome(str):
