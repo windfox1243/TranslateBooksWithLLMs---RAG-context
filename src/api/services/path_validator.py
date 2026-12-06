@@ -33,7 +33,7 @@ class PathValidator:
     # extension gets '.txt' appended, so a job can never drop an executable
     # ('.bat', '.exe', '.hta', ...) into the output directory.
     OUTPUT_EXTENSIONS = frozenset({
-        '.txt', '.epub', '.srt', '.docx',
+        '.txt', '.epub', '.srt', '.docx', '.fb2',
         '.text', '.log', '.md', '.markdown', '.rst', '.asc',
         '.csv', '.json', '.xml', '.html', '.htm', '.yaml', '.yml',
     })
@@ -44,7 +44,7 @@ class PathValidator:
     # spreadsheet, ...) are left out on purpose.
     OPENABLE_EXTENSIONS = frozenset({
         '.txt', '.text', '.md', '.markdown', '.rst', '.log', '.asc',
-        '.srt', '.epub', '.docx',
+        '.srt', '.epub', '.docx', '.fb2',
         '.opus', '.mp3', '.wav', '.ogg',
     })
 

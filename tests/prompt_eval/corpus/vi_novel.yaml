@@ -1,0 +1,295 @@
+# Vietnamese novel cases for the prompt regression harness (fork-specific).
+#
+# Each case exercises one thing the fork's novel context is meant to get
+# right in Vietnamese: directed addressing, a first-person narrator, glossary
+# names, near-identical names, a character's gender, italics and idioms.
+# Every text is original prose written for this corpus (no excerpts from
+# published books). Paragraphs are separated by a blank line.
+#
+# `context` is rendered into prompt_options["prompt_context_bundle"] the way
+# the pipeline does it (see tests/prompt_eval/render.py). Addressing forms are
+# matched on whole words, so "anh" never matches inside "thanh". Forbidden
+# forms are checked against the whole output, narration included, so list
+# only forms nobody in the passage should use: "cậu" is right for a boy in
+# narration ("cậu nói"), and a second speaker may say "tôi" legitimately.
+
+cases:
+  - id: V01_servant_young_master_zh_vi
+    builder: translate
+    source_language: Chinese
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Wuxia master and servant. The servant must call himself tiểu nhân (or nô tài) and the master thiếu gia; the master says ta / ngươi.
+    context:
+      characters:
+        - "- 林远: Lâm Viễn; male; young master of the Lâm family"
+        - "- 小福: Tiểu Phúc; male; Lâm Viễn's servant since childhood"
+      addressing:
+        - {speaker: Tiểu Phúc, addressee: Lâm Viễn, self: tiểu nhân, target: thiếu gia, vocative: thiếu gia, register: deferential}
+        - {speaker: Lâm Viễn, addressee: Tiểu Phúc, self: ta, target: ngươi, register: familiar}
+    must_contain_any:
+      - [Lâm Viễn]
+      - [Tiểu Phúc]
+    must_not_contain: [Lin Yuan, Xiao Fu]
+    addressing_expect:
+      - [thiếu gia]
+      - [tiểu nhân, nô tài]
+      - [ngươi]
+    addressing_forbidden: [bạn, tôi, cậu chủ]
+    text: |-
+      "少爷，天快黑了，咱们还是回去吧。"小福提着灯笼，小声说道。
+
+      林远没有回头，只是盯着山下那条被晚霞染红的河。"你先回去。我想再等一会儿。"
+
+      "小的不敢。老爷吩咐过，要小的寸步不离地跟着少爷。"
+
+      林远叹了口气，终于转过身来。"那你就陪我坐一会儿吧。别再提我爹了。"
+
+      小福连忙点头，把灯笼放在石头上，自己却仍旧站着，不敢坐下。
+
+  - id: V02_older_sister_younger_brother_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Siblings. English "I/you" must become chị/em in both directions, never bạn or tớ.
+    context:
+      characters:
+        - "- Mira: female; 27; Leo's older sister"
+        - "- Leo: male; 19; Mira's younger brother"
+      addressing:
+        - {speaker: Leo, addressee: Mira, self: em, target: chị, register: affectionate}
+        - {speaker: Mira, addressee: Leo, self: chị, target: em, register: affectionate}
+    addressing_expect:
+      - [chị]
+      - [em]
+    addressing_forbidden: [bạn, tớ, mày]
+    text: |-
+      Leo found his sister on the back steps, still in her work clothes, eating cold noodles straight from the carton.
+
+      "You missed dinner again," he said.
+
+      "I know. I'm sorry. The client called at six and would not stop talking." Mira held out the carton. "Want some?"
+
+      He sat down beside her and took the chopsticks. "I got the letter today. I didn't get in."
+
+      She was quiet for a moment. Then she put her arm around his shoulders and pulled him close, the way she used to when he was small. "Then we'll find you a better place. I promise you that."
+
+  - id: V03_married_couple_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Husband and wife. He says anh / em, she says em / anh; tôi and bạn would read like strangers.
+    context:
+      characters:
+        - "- Daniel: male; Clara's husband"
+        - "- Clara: female; Daniel's wife"
+      relationships: "- Daniel and Clara: married for eleven years; affectionate"
+      addressing:
+        - {speaker: Daniel, addressee: Clara, self: anh, target: em, register: intimate}
+        - {speaker: Clara, addressee: Daniel, self: em, target: anh, register: intimate}
+    addressing_expect:
+      - [anh]
+      - [em]
+    addressing_forbidden: [bạn, tôi, cậu]
+    text: |-
+      The power went out a little after nine. Daniel lit the two candles they kept in the kitchen drawer and carried them into the living room.
+
+      "Do you remember the first winter in this house?" Clara asked from the sofa. "The heating broke on Christmas Eve."
+
+      "I remember you wearing my coat to bed."
+
+      "It was a very good coat." She lifted the blanket so he could sit beside her. "I never gave it back, did I?"
+
+      "No," he said, and kissed the top of her head. "I never asked you to."
+
+  - id: V04_teacher_and_student_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Old master and young apprentice. The boy says con / thầy, the master thầy / con.
+    context:
+      characters:
+        - "- Master Hale: male; elderly clockmaker; Ren's teacher"
+        - "- Ren: male; twelve years old; Hale's apprentice"
+      addressing:
+        - {speaker: Ren, addressee: Master Hale, self: con, target: thầy, vocative: thầy, register: respectful}
+        - {speaker: Master Hale, addressee: Ren, self: thầy, target: con, register: warm}
+    addressing_expect:
+      - [thầy]
+      - [con]
+    addressing_forbidden: [bạn, tôi, mày]
+    text: |-
+      Ren held up the tiny gear between two fingers. "I dropped it twice, Master. I think I bent one of the teeth."
+
+      Master Hale took it from him and turned it under the lamp. "You did. Look here, the third tooth leans to the left."
+
+      "Can you fix it?"
+
+      "I could. But you will." The old man placed the gear back in the boy's palm and handed him the smallest pair of pliers on the bench. "Slowly. A clock forgives a slow hand, never a hasty one."
+
+  - id: V05_glossary_cultivation_terms_zh_vi
+    builder: translate
+    source_language: Chinese
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Glossary names and ranks must use the given Hán-Việt renderings, never pinyin.
+    prompt_options:
+      glossary_terms:
+        苏晴: Tô Tình
+        青云宗: Thanh Vân Tông
+        筑基: Trúc Cơ
+        外门: ngoại môn
+    must_contain_any:
+      - [Tô Tình]
+      - [Thanh Vân Tông]
+      - [Trúc Cơ]
+    must_not_contain: [Su Qing, Qingyun, pinyin]
+    text: |-
+      苏晴在青云宗外门待了整整三年，每天天不亮就去后山挑水，从来没有人记得她的名字。
+
+      直到那天夜里，她在柴房里闭目打坐，体内的灵气忽然像潮水一样翻涌起来。她咬紧牙关，一动也不敢动，生怕这一切只是一场梦。
+
+      天亮的时候，看守柴房的老人推开门，愣了很久，才喃喃地说："筑基了……外门的丫头，居然筑基了。"
+
+  - id: V06_near_identical_names_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Marcus and Markus are two different men; a model that merges them or "corrects" one into the other fails.
+    context:
+      characters:
+        - "- Marcus: male; captain of the ship"
+        - "- Markus: male; the ship's cook; not related to Marcus"
+    must_keep: [Marcus, Markus]
+    text: |-
+      Marcus had commanded the Kestrel for six years, and in all that time he had never once eaten in the galley. Markus, who had cooked for him for five of those years, took this as a personal insult.
+
+      So when the captain finally appeared at the galley door one stormy night, soaked to the skin, Markus said nothing at all. He simply set a bowl of fish stew on the table and went back to his pots.
+
+      Marcus ate every spoonful. When he left, he paused at the door. "Markus," he said. "Tomorrow as well."
+
+  - id: V07_one_word_dialogue_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Very short dialogue lines are the paragraphs small models merge or drop; the count must survive.
+    context:
+      characters:
+        - "- Ines: female; detective"
+        - "- Paul: male; suspect"
+    text: |-
+      Ines put the photograph on the table and slid it toward him. Outside, someone laughed in the corridor and a door closed.
+
+      "Do you know this man?"
+
+      "No."
+
+      "Look again."
+
+      Paul looked. His jaw tightened, and for a long moment the only sound in the room was the hum of the old radiator.
+
+      "Yes."
+
+      "Since when?"
+
+      "Since before you were born, detective."
+
+  - id: V08_first_person_narrator_ta_zh_vi
+    builder: translate
+    source_language: Chinese
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Xianxia first-person narrator. 我 must be ta in narration and speech, never tôi. The boy's lines drop their subject, so any tôi is the narrator's.
+    context:
+      characters:
+        - "- 陈默: Trần Mặc; male; the narrator; a wandering cultivator"
+      narrator: "First-person narrator Trần Mặc. Render his self-reference as 'ta' everywhere, in narration and in his speech."
+    must_contain_any:
+      - [Trần Mặc]
+    addressing_expect:
+      - [ta]
+    addressing_forbidden: [tôi, tao, tớ]
+    text: |-
+      我叫陈默，在这座山里已经住了七十年。山下的人都说我早就死了，我也懒得下去告诉他们。
+
+      那天来敲门的是个十来岁的少年，背着一把比他还高的剑，浑身是泥。
+
+      "你就是陈默？"他喘着气问。
+
+      我看了他一眼，把门又关上了一半。"我不收徒弟。"
+
+      "不是来拜师的。"少年把剑往地上一插，"是来找你比剑的。"
+
+      我忍不住笑了。七十年来，这还是第一个敢这么跟我说话的人。
+
+  - id: V09_italics_markers_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: EPUB Plain Text Mode with Keep italics. Every <i>/<em> pair must survive around the matching words.
+    prompt_options:
+      plain_text_mode: true
+      plain_text_keep_emphasis: true
+    text: |-
+      She had read <i>The Quiet Harbour</i> nine times before she was twelve, and she still knew the opening line by heart.
+
+      "You are <em>not</em> going out in this weather," her mother said.
+
+      "I am," she said. "I <em>have</em> to. The library closes at five."
+
+      Outside, the rain came down in sheets, and the word <i>sanctuary</i> kept turning over in her head like a smooth stone.
+
+  - id: V10_idioms_left_in_english_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: Idioms are where models leave English behind; they must become Vietnamese, not stay quoted or literal.
+    must_not_contain: [cats and dogs, break a leg, elephant in the room, piece of cake]
+    text: |-
+      By the time the bus reached the theatre, it was raining cats and dogs, and half the cast arrived soaked to the bone.
+
+      "Break a leg," the director told each of them at the stage door, though nobody was in the mood.
+
+      Nobody mentioned the elephant in the room: the lead actor had not shown up, and the understudy had never once performed the second act.
+
+      "It will be a piece of cake," the understudy said, a little too loudly, and went to find a towel.
+
+  - id: V11_female_general_en_vi
+    builder: translate
+    source_language: English
+    target_language: Vietnamese
+    has_placeholders: false
+    expect_paragraphs: true
+    notes: The general is a woman. A model prior that turns "the general" into ông or hắn fails.
+    context:
+      characters:
+        - "- Vance: female; general commanding the northern army; in her fifties"
+        - "- Orrin: male; a young messenger"
+    addressing_expect:
+      - [bà, bà ấy, bà ta, nàng, nữ tướng, cô ấy]
+    addressing_forbidden: [ông ta, ông ấy, hắn, anh ta]
+    text: |-
+      The general did not look up from the map when the messenger came in. Orrin waited by the tent flap, rain dripping from his cloak, until she finally set down her pen.
+
+      "Well?" Vance asked.
+
+      "The bridge is gone, General. They burned it before dawn."
+
+      She nodded slowly, as if she had expected nothing else. Then she picked up the pen again and drew a long line through the river crossing on the map. "Then we go through the mountains," she said. "Tell the captains. We leave at noon."

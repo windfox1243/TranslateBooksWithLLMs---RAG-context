@@ -90,6 +90,10 @@ def _extract_plain_text(file_path: str, file_type: str) -> str:
         return _extract_epub_text(file_path)
     if ft == "docx":
         return _extract_docx_text(file_path)
+    if ft == "fb2":
+        from src.core.fb2.document import extract_plain_text
+        with open(file_path, "rb") as f:
+            return extract_plain_text(f.read())
     raise ValueError(f"Unsupported file type for sampling: {file_type}")
 
 
