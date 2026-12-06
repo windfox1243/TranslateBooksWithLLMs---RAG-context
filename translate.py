@@ -77,12 +77,12 @@ def _exit_unless_succeeded(success, args, start_time, logger):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Translate a text, Markdown, EPUB or SRT file using an LLM.",
+        description="Translate a text, Markdown, EPUB, SRT, DOCX or FB2 file using an LLM.",
         epilog="Tip: any --*_api_key flag also accepts comma-separated keys "
                "(e.g. --gemini_api_key key1,key2,key3) for automatic rotation "
                "on HTTP 429 — useful to chain free-tier accounts.",
     )
-    parser.add_argument("-i", "--input", required=True, help="Path to the input file (text, Markdown, EPUB, or SRT).")
+    parser.add_argument("-i", "--input", required=True, help="Path to the input file (text, Markdown, EPUB, SRT, DOCX, or FB2).")
     parser.add_argument("-o", "--output", default=None, help="Path to the output file. If not specified, uses input filename with suffix.")
     parser.add_argument("-sl", "--source_lang", default=DEFAULT_SOURCE_LANGUAGE, help=f"Source language (default: {DEFAULT_SOURCE_LANGUAGE}).")
     parser.add_argument("-tl", "--target_lang", default=DEFAULT_TARGET_LANGUAGE, help=f"Target language (default: {DEFAULT_TARGET_LANGUAGE}).")

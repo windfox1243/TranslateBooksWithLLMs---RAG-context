@@ -10,12 +10,13 @@
 
 A desktop app that translates **books**, **subtitles**, and **documents** with AI - local or cloud. Drop a file, pick a language, get the result.
 
-**Formats:** EPUB, SRT, DOCX, TXT, Markdown
+**Formats:** EPUB, SRT, DOCX, TXT, Markdown, FB2
 
 - **No size limit.** Process documents of any length - from a single page to thousand-page novels. The intelligent chunking system handles unlimited content while preserving context between segments.
 - **Perfect preservation.** Your documents come out exactly as they went in: EPUB formatting, styles, and structure remain intact. SRT timecodes stay perfectly synchronized. Every tag, every timestamp, every formatting detail is preserved.
 - **Resume anytime.** Interrupted translation? Pick up exactly where you left off. The checkpoint system saves progress automatically.
 - **Markdown.** `.md` and `.markdown` files keep their structure byte for byte: heading, list and blockquote markers, indentation, table pipes, horizontal rules and front matter are never touched. Fenced and indented code blocks, inline code, link and image URLs and HTML are never sent to the model; link text, image alt text, headings, paragraphs, list items and table cells are translated. HTML blocks stay untranslated, and the refinement pass is not available for Markdown yet.
+- **FictionBook (FB2).** `.fb2` files are translated into a new `.fb2`: body text, titles, epigraphs, poems, cites, tables, notes, the book title, annotation and keywords are translated, and `<lang>` is set to the target language. Ids, links and note references, images and embedded binaries, author names, document info and attributes are kept unchanged, as is the text of `<code>` and of note links. Files in any encoding declared in the XML header (windows-1251, UTF-8 with or without BOM) are read, and the output is always UTF-8. `.fb2.zip` archives are not read (unzip them first), and the refinement pass is not available for FB2 yet.
 
 [<img width="867" height="861" alt="image" src="https://github.com/user-attachments/assets/3efcb2a4-e1f0-4d18-ac90-1068a694a2da">](https://github.com/user-attachments/assets/3efcb2a4-e1f0-4d18-ac90-1068a694a2da)
 

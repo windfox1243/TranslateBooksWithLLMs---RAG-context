@@ -33,7 +33,7 @@ from src.core.llm.exceptions import RateLimitError
 
 _NER_UPLOAD_MAX_BYTES = 100 * 1024 * 1024
 _NER_TEXT_EXTS = {'.txt', '.srt', '.md', '.markdown'}
-_NER_RICH_EXTS = {'.epub', '.docx'}
+_NER_RICH_EXTS = {'.epub', '.docx', '.fb2'}
 _NER_SUPPORTED_EXTS = _NER_TEXT_EXTS | _NER_RICH_EXTS
 
 # Hard cap on text we pull from a single upload before sampling.
@@ -181,6 +181,12 @@ def _extract_full_text(file_data: bytes, filename: str, hard_cap: int) -> Option
         return _extract_epub_full_text(file_data, hard_cap)
     if ext == '.docx':
         return _extract_docx_full_text(file_data, hard_cap)
+    if ext == '.fb2':
+        try:
+            from src.core.fb2.document import extract_plain_text
+            return extract_plain_text(file_data)[:hard_cap]
+        except Exception:
+            return None
     return None
 
 
