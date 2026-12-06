@@ -5,7 +5,10 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from src.core.failure_report import (
+    RESIDUE_REVIEW_TYPE,
     FileIssues,
+    ResidueReviewCollector,
+    ResidueReviewItem,
     UnitIssue,
     collect_epub_issues,
     collect_unit_issues,
@@ -321,3 +324,71 @@ def test_hook_logs_a_write_error_instead_of_raising(tmp_path, monkeypatch):
     args, logs = _hook_args(tmp_path, failure_report=True)
     assert _write_failure_report_if_enabled(*args) is None
     assert logs == ["failure_report_error"]
+
+
+# Chunks kept with residue after their retry, collected from the log.
+def _review_event(sample="desde", snippet="我叫陈默"):
+    return {"type": RESIDUE_REVIEW_TYPE, "kind": "foreign", "sample": sample,
+            "source_snippet": snippet}
+
+
+def test_collector_records_review_events_and_forwards_everything():
+    seen = []
+    collector = ResidueReviewCollector()
+    log = collector.wrap(lambda *args: seen.append(args))
+    log("source_residue_review", "kept", _review_event())
+    log("source_residue_review", "kept again", _review_event())   # duplicate
+    log("progress", "p", {"type": "progress"})
+    log("plain", "no data")
+    assert collector.items == [ResidueReviewItem("foreign", "desde", "我叫陈默")]
+    assert seen == [("source_residue_review", "kept", _review_event()),
+                    ("source_residue_review", "kept again", _review_event()),
+                    ("progress", "p", {"type": "progress"}),
+                    ("plain", "no data")]
+
+
+def test_collector_works_without_a_callback():
+    collector = ResidueReviewCollector()
+    collector.wrap(None)("source_residue_review", "kept", _review_event())
+    assert len(collector.items) == 1
+
+
+def test_render_report_lists_review_items_instead_of_nothing_recorded():
+    items = [ResidueReviewItem("foreign", "nhân寸步不离", "少爷，天快黑了"),
+             ResidueReviewItem("echo", "The End", "")]
+    for file_type in ("txt", "epub"):
+        text = render_report(output_name="b", file_type=file_type, unit_issues=[],
+                             epub_files=[], residue_reviews=items,
+                             generated_at=GENERATED_AT)
+        assert "No failed chunks" not in text and "No untranslated chunks" not in text
+        assert "Kept after a retry: 2 chunk(s)" in text
+        assert 'LEFTOVER      "少爷，天快黑了"' in text
+        assert "words in another language: nhân寸步不离" in text
+        assert "source text returned unchanged: The End" in text
+
+
+def test_render_report_keeps_failed_chunks_above_review_items():
+    text = render_report(output_name="b.txt", file_type="txt",
+                         unit_issues=[UnitIssue(index=1, snippet="Bad chunk")],
+                         residue_reviews=[ResidueReviewItem("foreign", "desde", "x")],
+                         generated_at=GENERATED_AT)
+    assert text.index("FAILED") < text.index("Kept after a retry") < text.index("LEFTOVER")
+    assert "\n\n\n" not in text
+
+
+def test_write_failure_report_passes_review_items(tmp_path):
+    cm = SimpleNamespace(db=SimpleNamespace(get_chunks=lambda tid: []))
+    path = write_failure_report(
+        file_type="txt", output_path=str(tmp_path / "out.txt"), status="completed",
+        checkpoint_manager=cm, translation_id="t1",
+        residue_reviews=[ResidueReviewItem("foreign", "desde", "我叫陈默")])
+    text = open(path, encoding="utf-8").read()
+    assert "LEFTOVER" in text and "desde" in text
+
+
+def test_hook_passes_review_items(tmp_path):
+    from src.api.handlers import _write_failure_report_if_enabled
+    args, _logs = _hook_args(tmp_path, failure_report=True)
+    path = _write_failure_report_if_enabled(
+        *args, residue_reviews=[ResidueReviewItem("foreign", "desde", "我叫陈默")])
+    assert "desde" in open(path, encoding="utf-8").read()

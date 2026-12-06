@@ -813,25 +813,58 @@ async def _retry_on_source_residue(
         placeholder_format=placeholder_format,
         **request_kwargs,
     )
-    if not retried:
-        return translated_text
+    def _keep(text: str, kept_report) -> str:
+        if kept_report is not None and not kept_report.blocking:
+            _log_residue_review(log_callback, main_content, kept_report, source_language,
+                                placeholder_format)
+        return text
 
+    if not retried:
+        return _keep(translated_text, report)
+
+    retry_report = detect_source_residue(_scan(main_content), _scan(retried), source_language,
+                                         target_language, allowed_terms=allowed_terms)
     if has_placeholders:
         expected = _placeholder_tokens(main_content, placeholder_format)
         first_ok = _placeholder_tokens(translated_text, placeholder_format) == expected
         retry_ok = _placeholder_tokens(retried, placeholder_format) == expected
         if first_ok and not retry_ok:
-            return translated_text
+            return _keep(translated_text, report)
         if retry_ok and not first_ok:
-            return retried
+            return _keep(retried, retry_report)
 
-    retry_report = detect_source_residue(_scan(main_content), _scan(retried), source_language,
-                                         target_language, allowed_terms=allowed_terms)
     if residue_score(retry_report) < residue_score(report):
         if log_callback and retry_report is None:
             log_callback("source_residue_recovered", "✓ Retry translated the leftover text")
-        return retried
-    return translated_text
+        return _keep(retried, retry_report)
+    return _keep(translated_text, report)
+
+
+def _log_residue_review(log_callback, main_content: str, report, source_language: str,
+                        placeholder_format: Optional[Tuple[str, str]]) -> None:
+    """Announce a chunk kept with a retry-only finding, for the failure report.
+
+    Blocking findings are recorded by the pipelines as untranslated chunks. A
+    retry-only one (a stray foreign word, a leftover Latin quotation, an echo)
+    leaves the chunk counted as translated, so it is announced here with its
+    data for whoever collects review items (see src.core.failure_report).
+    """
+    if not log_callback:
+        return
+    from src.core.failure_report import RESIDUE_REVIEW_TYPE, make_snippet
+    message = f"⚠️ {residue_log_message(report, source_language)} - kept after the retry"
+    data = {
+        "type": RESIDUE_REVIEW_TYPE,
+        "kind": report.kind,
+        "sample": report.sample,
+        "source_snippet": make_snippet(
+            main_content, placeholder_format or (PLACEHOLDER_PREFIX, PLACEHOLDER_SUFFIX)),
+    }
+    try:
+        log_callback("source_residue_review", message, data)
+    except TypeError:
+        # A two-argument callback (tests, tools) still gets the message.
+        log_callback("source_residue_review", message)
 
 
 async def generate_translation_request(main_content, context_before, context_after, previous_translation_context,

@@ -21,6 +21,8 @@ in [docs/changelog-archive.md](docs/changelog-archive.md).
 - Vietnamese translations are retried once when a chunk contains words that
   are not Vietnamese (a few Chinese characters, an English or other foreign
   word the source never used).
+- The failure report also lists the chunks kept after that retry with
+  leftover text, quoting the start of their source and what was left.
 
 ## 2.0.0 - 2026-11-23
 

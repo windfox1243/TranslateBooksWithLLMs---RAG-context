@@ -17,6 +17,13 @@ recorded, so it must be written before the checkpoint is pruned:
   Files after the stopping file in reading order were not translated at all.
 - Other formats: the checkpoint chunks stored with status ``failed``, plus
   the chunks the Senior Editor flagged ``review_required``.
+- Every format: the chunks the translator kept with a retry-only residue
+  finding (a stray foreign word, an echo, a leftover Latin quotation) after
+  its corrective retry. These count as translated, so no checkpoint marks
+  them: the translator announces each one through the log callback, and
+  :class:`ResidueReviewCollector` picks them up while the job runs. Only the
+  chunks translated in the current run are known; a resumed job does not list
+  the ones of earlier runs.
 
 The data gathering (``collect_*``) is separated from the rendering
 (:func:`render_report`) so the latter stays a pure function.
@@ -45,6 +52,10 @@ SNIPPET_LENGTH = 70
 TITLE_LENGTH = 60
 
 _WHITESPACE_RE = re.compile(r'\s+')
+
+#: ``data["type"]`` of the log event the translator sends for a chunk kept
+#: with a retry-only residue finding.
+RESIDUE_REVIEW_TYPE = 'residue_review'
 _HEADINGS = ('h1', 'h2', 'h3', 'h4', 'h5', 'h6')
 
 
@@ -91,6 +102,52 @@ class UnitIssue:
     index: int
     snippet: str = ''
     review_only: bool = False
+
+
+@dataclass
+class ResidueReviewItem:
+    """A chunk kept as translated although it still shows residue.
+
+    Attributes:
+        kind: The finding's kind ('foreign', 'word', 'script' or 'echo').
+        sample: What was left, as the detector quoted it.
+        source_snippet: The start of the chunk's source text.
+    """
+
+    kind: str
+    sample: str
+    source_snippet: str = ''
+
+
+class ResidueReviewCollector:
+    """Collects the residue review events of one job from its log callback.
+
+    Wrap the job's log callback with :meth:`wrap` before the translation
+    starts; every event keeps reaching the original callback.
+    """
+
+    def __init__(self) -> None:
+        self.items: List[ResidueReviewItem] = []
+
+    def record(self, data: Any) -> None:
+        if not isinstance(data, Mapping) or data.get('type') != RESIDUE_REVIEW_TYPE:
+            return
+        item = ResidueReviewItem(kind=str(data.get('kind') or ''),
+                                 sample=str(data.get('sample') or ''),
+                                 source_snippet=str(data.get('source_snippet') or ''))
+        if item not in self.items:
+            self.items.append(item)
+
+    def wrap(self, log_callback):
+        """A log callback that records review events and forwards everything."""
+        def wrapped(key, message='', data=None):
+            self.record(data)
+            if log_callback is None:
+                return None
+            if data is None:
+                return log_callback(key, message)
+            return log_callback(key, message, data)
+        return wrapped
 
 
 def make_snippet(text: Any, placeholder_format: Optional[Sequence[str]] = None,
@@ -271,8 +328,16 @@ _LABEL_UNTRANSLATED = 'UNTRANSLATED'
 _LABEL_NOT_REACHED = 'NOT REACHED'
 _LABEL_FAILED = 'FAILED'
 _LABEL_REVIEW = 'REVIEW'
+_LABEL_LEFTOVER = 'LEFTOVER'
 _LABEL_WIDTH = max(len(_LABEL_UNTRANSLATED), len(_LABEL_NOT_REACHED),
-                   len(_LABEL_FAILED), len(_LABEL_REVIEW))
+                   len(_LABEL_FAILED), len(_LABEL_REVIEW), len(_LABEL_LEFTOVER))
+
+_LEFTOVER_KINDS = {
+    'foreign': 'words in another language',
+    'word': 'source words',
+    'script': 'source text',
+    'echo': 'source text returned unchanged',
+}
 
 
 def _chunk_line(label: str, index: int, total: Optional[int], snippet: str) -> str:
@@ -291,6 +356,7 @@ def render_report(*, output_name: str, source_name: Optional[str] = None,
                   files_not_reached: int = 0,
                   unit_issues: Optional[Sequence[UnitIssue]] = None,
                   raw_fallback_count: int = 0,
+                  residue_reviews: Optional[Sequence[ResidueReviewItem]] = None,
                   generated_at: Optional[datetime] = None) -> str:
     """The report text. Pure: everything it prints is passed in."""
     generated_at = generated_at or datetime.now()
@@ -306,17 +372,46 @@ def render_report(*, output_name: str, source_name: Optional[str] = None,
     lines.append("")
 
     if file_type == 'epub':
-        lines.extend(_render_epub(epub_files or (), spine_total, files_not_reached))
+        body = _render_epub(epub_files or (), spine_total, files_not_reached)
     else:
-        lines.extend(_render_units(unit_issues or (), raw_fallback_count))
+        body = _render_units(unit_issues or (), raw_fallback_count)
+    reviews = list(residue_reviews or ())
+    if reviews and body in (_NOTHING_EPUB, _NOTHING_UNITS):
+        body = []
+    lines.extend(body)
+    if reviews and body and body[-1] != "":
+        lines.append("")
+    lines.extend(_render_residue_reviews(reviews))
     return "\n".join(lines).rstrip() + "\n"
+
+
+def _render_residue_reviews(items: Sequence[ResidueReviewItem]) -> List[str]:
+    if not items:
+        return []
+    lines = [f"Kept after a retry: {len(items)} chunk(s) were counted as translated but still",
+             "hold text the translator flagged. The quoted text is the start of the chunk's",
+             "source text; what was left follows it.",
+             ""]
+    for item in items:
+        what = _LEFTOVER_KINDS.get(item.kind, 'leftover text')
+        line = f"    {_LABEL_LEFTOVER:<{_LABEL_WIDTH}}"
+        if item.source_snippet:
+            line += f'  "{item.source_snippet}"'
+        lines.append(line)
+        lines.append(f"    {'':<{_LABEL_WIDTH}}  {what}: {item.sample}")
+    lines.append("")
+    return lines
+
+
+_NOTHING_EPUB = ["No untranslated chunks were recorded for this job."]
+_NOTHING_UNITS = ["No failed chunks were recorded for this job."]
 
 
 def _render_epub(files: Sequence[FileIssues], spine_total: int,
                  files_not_reached: int) -> List[str]:
     files = [f for f in files if not f.empty]
     if not files and files_not_reached <= 0:
-        return ["No untranslated chunks were recorded for this job."]
+        return _NOTHING_EPUB
     untranslated = sum(len(f.untranslated) for f in files)
     not_reached = sum(len(f.not_reached) for f in files)
     parts = []
@@ -369,7 +464,7 @@ def _render_units(issues: Sequence[UnitIssue], raw_fallback_count: int) -> List[
     failed = [i for i in issues if not i.review_only]
     review = [i for i in issues if i.review_only]
     if not issues and raw_fallback_count <= 0:
-        return ["No failed chunks were recorded for this job."]
+        return _NOTHING_UNITS
     lines = []
     if issues:
         parts = []
@@ -402,6 +497,7 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
                          stats: Optional[Mapping[str, Any]] = None,
                          checkpoint_manager: Any = None,
                          translation_id: Optional[str] = None,
+                         residue_reviews: Optional[Sequence[ResidueReviewItem]] = None,
                          report_path: Optional[str] = None) -> str:
     """Gather the recorded issues of a finished job and write the report.
 
@@ -414,6 +510,8 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
         checkpoint_manager / translation_id: Where the XHTML partial states
             (EPUB) and the checkpoint chunks (other formats) are read. Must be
             called before the checkpoint is pruned.
+        residue_reviews: Chunks kept with residue after their retry, from a
+            :class:`ResidueReviewCollector` wrapped around the job's log.
         report_path: Overrides :func:`report_path_for`.
 
     Returns:
@@ -460,6 +558,7 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
         files_not_reached=files_not_reached,
         unit_issues=unit_issues,
         raw_fallback_count=raw_fallback,
+        residue_reviews=residue_reviews,
     )
     path = report_path or report_path_for(output_path)
     with open(path, 'w', encoding='utf-8') as f:

@@ -13,6 +13,7 @@ from pathlib import Path
 
 from src.config import AUTO_PAUSE_ON_RATE_LIMIT, RATE_LIMIT_AUTO_RESUME_DELAY
 from src.core.adapters import refine_file, translate_file
+from src.core.failure_report import ResidueReviewCollector
 from src.core.llm import OpenRouterProvider
 from src.core.llm.exceptions import RateLimitError
 from src.core.progress import snapshot_from_legacy_stats
@@ -50,7 +51,8 @@ def _failure_report_enabled(config):
 
 
 def _write_failure_report_if_enabled(config, status, output_path, stats,
-                                     checkpoint_manager, translation_id, log):
+                                     checkpoint_manager, translation_id, log,
+                                     residue_reviews=None):
     """Write the opt-in failure report next to the output.
 
     Translation jobs only, and only next to an output file that exists.
@@ -73,6 +75,7 @@ def _write_failure_report_if_enabled(config, status, output_path, stats,
             stats=stats,
             checkpoint_manager=checkpoint_manager,
             translation_id=translation_id,
+            residue_reviews=residue_reviews,
         )
     except Exception as e:
         log("failure_report_error", f"⚠️ Could not write the failure report: {e}")
@@ -335,7 +338,10 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
     # they are read-only from here on.
     logger = _callbacks.logger
     should_interrupt_current_task = _callbacks.should_interrupt_current_task
-    _log_message_callback = _callbacks.log_message_callback
+    # Chunks kept with residue after their retry reach the failure report
+    # through the log; see src.core.failure_report.ResidueReviewCollector.
+    _residue_reviews = ResidueReviewCollector()
+    _log_message_callback = _residue_reviews.wrap(_callbacks.log_message_callback)
     _phase_boundary_review_repair = _callbacks.phase_boundary_review_repair
     _translate_stats_callback = _callbacks.translate_stats_callback
     _refine_after_stats_callback = _callbacks.refine_after_stats_callback
@@ -974,7 +980,8 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
             if verdict.status != 'error':
                 _write_failure_report_if_enabled(
                     config, verdict.status, output_filepath_on_server, stats,
-                    checkpoint_manager, translation_id, _log_message_callback)
+                    checkpoint_manager, translation_id, _log_message_callback,
+                    residue_reviews=_residue_reviews.items)
 
             if verdict.status == 'error':
                 # The translation loop ran to the end but produced no usable
