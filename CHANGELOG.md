@@ -16,6 +16,12 @@ in [docs/changelog-archive.md](docs/changelog-archive.md).
 - Keep italics: an opt-in sub-option of Plain Text Mode keeps `<i>`/`<em>`
   in EPUB files; a paragraph whose italics come back broken is written plain.
 
+### Changed
+
+- Vietnamese translations are retried once when a chunk contains words that
+  are not Vietnamese (a few Chinese characters, an English or other foreign
+  word the source never used).
+
 ## 2.0.0 - 2026-11-23
 
 The fork now versions independently of upstream. Its git history was

@@ -833,7 +833,7 @@ For consistency and natural flow, here's what came immediately before:
     if prompt_options.get('source_residue_retry'):
         residue_retry_section = f"""# IMPORTANT - PREVIOUS ATTEMPT INCOMPLETE
 
-A previous attempt left part of this text in {source_language}. Translate EVERY sentence into {target_language}, including short, repeated or quoted ones. Do not skip, summarize or copy any {source_language} passage.
+A previous attempt left part of this text in {source_language} or in another language. Translate EVERY sentence into {target_language}, including short, repeated or quoted ones. Do not skip, summarize or copy any {source_language} passage, and write every word in {target_language} except names kept from the source.
 
 """
 

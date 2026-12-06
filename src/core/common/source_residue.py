@@ -41,6 +41,15 @@ through. A *lowercase* Latin word of the source text, sitting in a line of
 target-script text, is almost never legitimate: names are capitalised, and
 URLs, paths, code and glossary terms are excluded explicitly. Such a word is
 a `retry_only` finding of kind 'word'.
+
+A fourth signal comes from the target language pack. When the pack knows the
+shape of its words (Vietnamese: every word is one well-formed syllable), a
+word of the output that fits no such shape and appears neither in the source
+text nor in the glossary is a leftover of some language: a few Chinese
+characters glued to a Vietnamese word, an English word the source never
+used, a word in a third language. The script check misses these because they
+are short. Such words are a `retry_only` finding of kind 'foreign', since a
+rare legitimate loanword must never cost the chunk.
 """
 from __future__ import annotations
 
@@ -164,7 +173,8 @@ class ResidueReport:
     Attributes:
         kind: 'echo' when the output repeats the input, 'script' when it keeps
             long runs of a script only the source language uses, 'word' when
-            it keeps lowercase source words inside target-script text.
+            it keeps lowercase source words inside target-script text,
+            'foreign' when the target language pack rejects some of its words.
         sample: A short excerpt of the leftover text, for the log.
         residue_units: Characters (or words) of source script left in the
             output. Lower is better when comparing attempts.
@@ -380,10 +390,28 @@ def detect_source_residue(
                              _letter_count(source_clean), retry_only=True)
 
     if "latin" in scripts:
-        return _lowercase_word_residue(source_clean, output_clean,
-                                       language_scripts(target_language), allowed_terms)
+        report = _lowercase_word_residue(source_clean, output_clean,
+                                         language_scripts(target_language), allowed_terms)
+        if report is not None:
+            return report
 
-    return None
+    return _foreign_word_residue(source_clean, output_clean, target_language, allowed_terms)
+
+
+def _foreign_word_residue(
+    source_clean: str,
+    output_clean: str,
+    target_language: str,
+    allowed_terms: Optional[Iterable[str]],
+) -> Optional[ResidueReport]:
+    """Words the target language pack rejects, outside the source and glossary."""
+    from src.languages import stray_words
+
+    found = stray_words(output_clean, target_language,
+                        allowed=[source_clean, *(allowed_terms or ())])
+    if not found:
+        return None
+    return ResidueReport("foreign", _excerpt(", ".join(found)), len(found), retry_only=True)
 
 
 def detect_blocking_residue(
@@ -417,6 +445,8 @@ def residue_log_message(report: ResidueReport, source_language: str) -> str:
         return f"the model returned the {source_language} text unchanged: \"{report.sample}\""
     if report.kind == "word":
         return f"{source_language} words left inside the translation: \"{report.sample}\""
+    if report.kind == "foreign":
+        return f"words in another language left inside the translation: \"{report.sample}\""
     return f"{source_language} text left untranslated: \"{report.sample}\""
 
 
