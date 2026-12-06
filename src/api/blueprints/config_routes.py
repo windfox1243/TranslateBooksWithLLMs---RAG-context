@@ -326,6 +326,7 @@ def create_config_blueprint(server_session_id=None):
             "disable_auto_pause": str(_config.DISABLE_AUTO_PAUSE).strip().lower() == 'true',
             "bypass_context_gating": bool(_config.BYPASS_CONTEXT_GATING),
             "enable_chunk_reflection": str(_config.ENABLE_CHUNK_REFLECTION).strip().lower() == 'true',
+            "write_failure_report": str(_config.WRITE_FAILURE_REPORT).strip().lower() == 'true',
             "cost_preset": _configured_cost_preset(),
             "editor_provider": _config.EDITOR_PROVIDER or "",
             "editor_model": _config.EDITOR_MODEL or "",
@@ -1117,6 +1118,7 @@ def create_config_blueprint(server_session_id=None):
             'NOTIFY_ON_INTERRUPTION',
             'NOTIFY_TIMEOUT_SECONDS',
             'ENABLE_CHUNK_REFLECTION',
+            'WRITE_FAILURE_REPORT',
             'COST_PRESET',
             'EDITOR_PROVIDER',
             'EDITOR_MODEL'

@@ -43,6 +43,8 @@
   "naming_convention_help": "占位符：{originalName}、{targetLang}、{sourceLang}、{model}、{date}、{datetime}、{ext}<br>示例：{originalName} ({targetLang}) ({model})_{date}.{ext}",
   "disable_auto_pause_title": "速率限制（HTTP 429）时不自动暂停",
   "disable_auto_pause_description": "默认情况下，当服务商触发速率限制时翻译会暂停，并要求您手动恢复。启用此选项以让翻译持续运行：它会等待 <code>Retry-After</code> 秒（或默认 60 秒），然后从最后的检查点自动恢复。适合在免费层 API 上跑长篇小说。随时点击\"中断\"可取消自动恢复。",
+  "failure_report_title": "在输出文件旁写入失败报告",
+  "failure_report_description": "翻译完成时，写入一个以输出文件命名的文本文件（例如「Book (French).report.txt」），列出仍保留为源语言的片段，以便你在 Calibre 或编辑器中跳转到这些片段。",
   "parallel_workers_label": "并行请求",
   "parallel_workers_input_title": "同时翻译的文本块数量",
   "parallel_workers_help": "在允许并发请求的云服务商上同时翻译多个文本块。设为 1 时保持原有的顺序处理行为。更高的值速度更快，但可能触发速率限制，并会为保持一致性而禁用跨块上下文。本地服务商（Ollama）会忽略此设置。",

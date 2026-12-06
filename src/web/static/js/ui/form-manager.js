@@ -523,6 +523,14 @@ export const FormManager = {
                 DomHelpers.setValue('costPreset', config.cost_preset);
             }
 
+            // Failure report default (runtime behavior default)
+            if (typeof config.write_failure_report === 'boolean') {
+                const failureReportCheckbox = DomHelpers.getElement('failureReport');
+                if (failureReportCheckbox) {
+                    failureReportCheckbox.checked = config.write_failure_report;
+                }
+            }
+
             // Enable 2-pass chunk reflection (runtime behavior default)
             if (typeof config.enable_chunk_reflection === 'boolean') {
                 const enableReflectionCheckbox = DomHelpers.getElement('enableReflection');
