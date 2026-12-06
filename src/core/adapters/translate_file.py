@@ -28,6 +28,38 @@ from .markdown_adapter import MarkdownAdapter
 from .srt_adapter import SrtAdapter
 from .txt_adapter import TxtAdapter
 
+# Formats translated by their own pipeline instead of GenericTranslator. That
+# translator registers the job; these pipelines only write chunks to it.
+_LEGACY_PIPELINE_TYPES = frozenset({'epub', 'docx'})
+
+
+def _register_job_if_missing(
+    checkpoint_manager: Any,
+    translation_id: str,
+    *,
+    file_type: str,
+    config: Dict[str, Any],
+    input_filepath: str,
+) -> None:
+    """Register the job unless its caller already has.
+
+    The web handler registers every job before it calls translate_file, but
+    the CLI does not, and without a translation_jobs row every chunk write of
+    the EPUB and DOCX pipelines fails its foreign key.
+    """
+    get_job = getattr(checkpoint_manager, 'get_job', None)
+    start_job = getattr(checkpoint_manager, 'start_job', None)
+    if not translation_id or get_job is None or start_job is None:
+        return
+    if get_job(translation_id):
+        return
+    start_job(
+        translation_id=translation_id,
+        file_type=file_type,
+        config=config,
+        input_file_path=input_filepath,
+    )
+
 
 class _CompletedChunks:
     """Chunks completed during this run, read from the job's stats updates.
@@ -246,6 +278,33 @@ async def translate_file(
     if log_callback and detected_type != ext.lstrip('.'):
         log_callback("file_type_detected",
             f"📄 File with extension '{ext}' detected as '{detected_type.upper()}' format")
+
+    if detected_type in _LEGACY_PIPELINE_TYPES:
+        _register_job_if_missing(
+            checkpoint_manager,
+            translation_id,
+            file_type=detected_type,
+            config={
+                'input_file_path': input_filepath,
+                'output_file_path': output_filepath,
+                'output_filepath': output_filepath,
+                'source_language': source_language,
+                'target_language': target_language,
+                'model': model_name,
+                'model_name': model_name,
+                'llm_provider': llm_provider,
+                'llm_api_endpoint': llm_api_endpoint,
+                'context_window': context_window,
+                'auto_adjust_context': auto_adjust_context,
+                'min_chunk_size': min_chunk_size,
+                'max_tokens_per_chunk': max_tokens_per_chunk,
+                'prompt_options': dict(prompt_options),
+                'bilingual_output': bilingual_output,
+                'parallel_workers': parallel_workers,
+                **additional_config,
+            },
+            input_filepath=input_filepath,
+        )
 
     # TEMPORARY WORKAROUND: For EPUB files, use the legacy translate_epub_file() directly
     # The generic adapter pattern doesn't work well with EPUB's complex XHTML processing
