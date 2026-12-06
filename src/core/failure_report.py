@@ -21,9 +21,12 @@ recorded, so it must be written before the checkpoint is pruned:
   finding (a stray foreign word, an echo, a leftover Latin quotation) after
   its corrective retry. These count as translated, so no checkpoint marks
   them: the translator announces each one through the log callback, and
-  :class:`ResidueReviewCollector` picks them up while the job runs. Only the
-  chunks translated in the current run are known; a resumed job does not list
-  the ones of earlier runs.
+  :class:`ResidueReviewCollector` picks them up while the job runs. A web job
+  also appends them to ``residue_reviews.jsonl`` in its upload folder, so a
+  resumed job still lists the ones of earlier runs. Before they are listed,
+  each one is checked against the output file: when what was left no longer
+  appears in it (the Senior Editor, the refinement pass or a later retry
+  removed it), the chunk is dropped from the report.
 
 The data gathering (``collect_*``) is separated from the rendering
 (:func:`render_report`) so the latter stays a pure function.
@@ -119,24 +122,68 @@ class ResidueReviewItem:
     source_snippet: str = ''
 
 
+RESIDUE_REVIEW_STORE = 'residue_reviews.jsonl'
+
+
+def residue_review_store(checkpoint_manager: Any, translation_id: Optional[str]) -> Optional[str]:
+    """Where a job's review items are kept between runs, or None."""
+    uploads_dir = getattr(checkpoint_manager, 'uploads_dir', None)
+    if uploads_dir is None or not translation_id:
+        return None
+    return str(Path(uploads_dir) / translation_id / RESIDUE_REVIEW_STORE)
+
+
+def _item_from(data: Mapping[str, Any]) -> ResidueReviewItem:
+    return ResidueReviewItem(kind=str(data.get('kind') or ''),
+                             sample=str(data.get('sample') or ''),
+                             source_snippet=str(data.get('source_snippet') or ''))
+
+
+def load_residue_reviews(store_path: Optional[str]) -> List[ResidueReviewItem]:
+    """The review items saved at ``store_path`` by earlier and current runs."""
+    if not store_path or not os.path.isfile(store_path):
+        return []
+    items: List[ResidueReviewItem] = []
+    with open(store_path, 'r', encoding='utf-8') as f:
+        for line in f:
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue
+            if isinstance(data, Mapping):
+                item = _item_from(data)
+                if item not in items:
+                    items.append(item)
+    return items
+
+
 class ResidueReviewCollector:
     """Collects the residue review events of one job from its log callback.
 
     Wrap the job's log callback with :meth:`wrap` before the translation
-    starts; every event keeps reaching the original callback.
+    starts; every event keeps reaching the original callback. With a
+    ``store_path`` each item is also appended there as one JSON line, so a
+    resumed job can list the items of its earlier runs.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, store_path: Optional[str] = None) -> None:
         self.items: List[ResidueReviewItem] = []
+        self.store_path = store_path
 
     def record(self, data: Any) -> None:
         if not isinstance(data, Mapping) or data.get('type') != RESIDUE_REVIEW_TYPE:
             return
-        item = ResidueReviewItem(kind=str(data.get('kind') or ''),
-                                 sample=str(data.get('sample') or ''),
-                                 source_snippet=str(data.get('source_snippet') or ''))
-        if item not in self.items:
-            self.items.append(item)
+        item = _item_from(data)
+        if item in self.items:
+            return
+        self.items.append(item)
+        if self.store_path:
+            try:
+                os.makedirs(os.path.dirname(self.store_path), exist_ok=True)
+                with open(self.store_path, 'a', encoding='utf-8') as f:
+                    f.write(json.dumps(item.__dict__, ensure_ascii=False) + '\n')
+            except OSError:
+                pass  # The in-memory list still serves the current run.
 
     def wrap(self, log_callback):
         """A log callback that records review events and forwards everything."""
@@ -148,6 +195,56 @@ class ResidueReviewCollector:
                 return log_callback(key, message)
             return log_callback(key, message, data)
         return wrapped
+
+
+_TAG_RE = re.compile(r'<[^>]+>')
+
+
+def read_output_text(output_path: str) -> Optional[str]:
+    """The text of an output file, for checking review items against it.
+
+    Archives (EPUB, DOCX) contribute every XML or HTML member. Markup is
+    removed twice, once joining the pieces and once spacing them, so a word
+    split across DOCX runs and two words in adjacent paragraphs both match.
+    Returns None when the file cannot be read.
+    """
+    import html
+
+    try:
+        if zipfile.is_zipfile(output_path):
+            with zipfile.ZipFile(output_path) as archive:
+                raw = '\n'.join(
+                    archive.read(name).decode('utf-8', errors='ignore')
+                    for name in archive.namelist()
+                    if name.lower().endswith(('.xhtml', '.html', '.htm', '.xml')))
+        else:
+            with open(output_path, 'rb') as f:
+                raw = f.read().decode('utf-8', errors='ignore')
+    except Exception:
+        return None
+    joined = html.unescape(_TAG_RE.sub('', raw))
+    spaced = html.unescape(_TAG_RE.sub(' ', raw))
+    return _WHITESPACE_RE.sub(' ', joined + '\n' + spaced)
+
+
+def still_in_output(item: ResidueReviewItem, output_text: Optional[str]) -> bool:
+    """True when what ``item`` reports as left over still appears in the output.
+
+    A word list ('foreign', 'word') stays while any of its words is there; an
+    excerpt ('script', 'echo') while its start is. Unknown output keeps it.
+    """
+    if output_text is None or not item.sample:
+        return True
+    sample = item.sample
+    truncated = sample.endswith('…')
+    sample = sample.rstrip('…').strip()
+    if item.kind in ('foreign', 'word'):
+        words = [w.strip() for w in sample.split(',') if w.strip()]
+        if truncated and len(words) > 1:
+            words = words[:-1]  # The last word may be cut in half.
+        return any(re.search(rf'(?<!\w){re.escape(w)}(?!\w)', output_text) for w in words)
+    excerpt = _WHITESPACE_RE.sub(' ', sample)
+    return not excerpt or excerpt in output_text
 
 
 def make_snippet(text: Any, placeholder_format: Optional[Sequence[str]] = None,
@@ -511,7 +608,9 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
             (EPUB) and the checkpoint chunks (other formats) are read. Must be
             called before the checkpoint is pruned.
         residue_reviews: Chunks kept with residue after their retry, from a
-            :class:`ResidueReviewCollector` wrapped around the job's log.
+            :class:`ResidueReviewCollector` wrapped around the job's log. The
+            items saved in the job's upload folder are added, and items whose
+            leftover is no longer in the output are dropped.
         report_path: Overrides :func:`report_path_for`.
 
     Returns:
@@ -538,6 +637,15 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
         if db is not None:
             unit_issues = collect_unit_issues(db.get_chunks(translation_id))
 
+    reviews: List[ResidueReviewItem] = []
+    for item in [*load_residue_reviews(residue_review_store(checkpoint_manager, translation_id)),
+                 *(residue_reviews or ())]:
+        if item not in reviews:
+            reviews.append(item)
+    if reviews:
+        output_text = read_output_text(output_path)
+        reviews = [item for item in reviews if still_in_output(item, output_text)]
+
     try:
         raw_fallback = max(0, int((stats or {}).get('raw_fallback_used') or 0))
     except (TypeError, ValueError):
@@ -558,7 +666,7 @@ def write_failure_report(*, file_type: str, output_path: str, status: str,
         files_not_reached=files_not_reached,
         unit_issues=unit_issues,
         raw_fallback_count=raw_fallback,
-        residue_reviews=residue_reviews,
+        residue_reviews=reviews,
     )
     path = report_path or report_path_for(output_path)
     with open(path, 'w', encoding='utf-8') as f:

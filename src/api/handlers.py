@@ -13,7 +13,7 @@ from pathlib import Path
 
 from src.config import AUTO_PAUSE_ON_RATE_LIMIT, RATE_LIMIT_AUTO_RESUME_DELAY
 from src.core.adapters import refine_file, translate_file
-from src.core.failure_report import ResidueReviewCollector
+from src.core.failure_report import ResidueReviewCollector, residue_review_store
 from src.core.llm import OpenRouterProvider
 from src.core.llm.exceptions import RateLimitError
 from src.core.progress import snapshot_from_legacy_stats
@@ -340,7 +340,8 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
     should_interrupt_current_task = _callbacks.should_interrupt_current_task
     # Chunks kept with residue after their retry reach the failure report
     # through the log; see src.core.failure_report.ResidueReviewCollector.
-    _residue_reviews = ResidueReviewCollector()
+    _residue_reviews = ResidueReviewCollector(
+        residue_review_store(checkpoint_manager, translation_id))
     _log_message_callback = _residue_reviews.wrap(_callbacks.log_message_callback)
     _phase_boundary_review_repair = _callbacks.phase_boundary_review_repair
     _translate_stats_callback = _callbacks.translate_stats_callback

@@ -14,9 +14,13 @@ from src.core.failure_report import (
     collect_unit_issues,
     epub_chapter_info,
     file_issues_from_state,
+    load_residue_reviews,
     make_snippet,
+    read_output_text,
     render_report,
     report_path_for,
+    residue_review_store,
+    still_in_output,
     write_failure_report,
 )
 
@@ -389,6 +393,74 @@ def test_write_failure_report_passes_review_items(tmp_path):
 def test_hook_passes_review_items(tmp_path):
     from src.api.handlers import _write_failure_report_if_enabled
     args, _logs = _hook_args(tmp_path, failure_report=True)
+    (tmp_path / "out.txt").write_text("ta chết desde lâu rồi", encoding="utf-8")
     path = _write_failure_report_if_enabled(
         *args, residue_reviews=[ResidueReviewItem("foreign", "desde", "我叫陈默")])
     assert "desde" in open(path, encoding="utf-8").read()
+
+
+# Review items survive a resume and leave the report once fixed in the output.
+def test_collector_appends_items_to_its_store(tmp_path):
+    store = str(tmp_path / "job" / "residue_reviews.jsonl")
+    first_run = ResidueReviewCollector(store)
+    first_run.record(_review_event("desde", "我叫陈默"))
+    second_run = ResidueReviewCollector(store)            # a resumed job
+    second_run.record(_review_event("Electricity", "The power went out"))
+    second_run.record(_review_event("Electricity", "The power went out"))
+    assert load_residue_reviews(store) == [
+        ResidueReviewItem("foreign", "desde", "我叫陈默"),
+        ResidueReviewItem("foreign", "Electricity", "The power went out"),
+    ]
+
+
+def test_store_lives_in_the_job_upload_folder(tmp_path):
+    cm = SimpleNamespace(uploads_dir=tmp_path)
+    assert residue_review_store(cm, "job1") == str(tmp_path / "job1" / "residue_reviews.jsonl")
+    assert residue_review_store(cm, None) is None
+    assert residue_review_store(SimpleNamespace(), "job1") is None
+    assert load_residue_reviews(None) == []
+
+
+def test_still_in_output_checks_words_and_excerpts():
+    text = "Ta chết desde lâu rồi. Electricity-free. The End"
+    assert still_in_output(ResidueReviewItem("foreign", "desde"), text)
+    assert still_in_output(ResidueReviewItem("foreign", "xyz, Electricity"), text)
+    assert not still_in_output(ResidueReviewItem("foreign", "des"), text)       # whole words
+    assert not still_in_output(ResidueReviewItem("foreign", "nhân寸步不离"), text)
+    # A truncated word list never matches on its cut-off last word.
+    assert not still_in_output(ResidueReviewItem("foreign", "xyz, Elec…"), text)
+    assert still_in_output(ResidueReviewItem("echo", "The End"), text)
+    assert still_in_output(ResidueReviewItem("script", "Electricity-free. The…"), text)
+    assert not still_in_output(ResidueReviewItem("echo", "Gone now"), text)
+    assert still_in_output(ResidueReviewItem("foreign", "desde"), None)          # unknown output
+
+
+def test_read_output_text_handles_archives_and_split_runs(tmp_path):
+    docx = tmp_path / "out.docx"
+    with zipfile.ZipFile(docx, "w") as z:
+        z.writestr("word/document.xml",
+                   "<w:p><w:r><w:t>chết des</w:t></w:r><w:r><w:t>de lâu</w:t></w:r></w:p>"
+                   "<w:p><w:r><w:t>Tom &amp; Jerry</w:t></w:r></w:p>")
+    text = read_output_text(str(docx))
+    assert still_in_output(ResidueReviewItem("foreign", "desde"), text)   # joined runs
+    assert still_in_output(ResidueReviewItem("foreign", "lâu"), text)
+    assert "Tom & Jerry" in text
+    assert read_output_text(str(tmp_path / "missing.txt")) is None
+
+
+def test_write_failure_report_merges_stored_items_and_drops_fixed_ones(tmp_path):
+    cm = SimpleNamespace(uploads_dir=tmp_path / "uploads",
+                         db=SimpleNamespace(get_chunks=lambda tid: []))
+    store = residue_review_store(cm, "job1")
+    earlier = ResidueReviewCollector(store)
+    earlier.record(_review_event("desde", "我叫陈默"))
+    earlier.record(_review_event("Electricity", "The power went out"))   # fixed later
+    output = tmp_path / "out.txt"
+    output.write_text("Ta chết desde lâu rồi. Điện bị cắt.", encoding="utf-8")
+    path = write_failure_report(
+        file_type="txt", output_path=str(output), status="completed",
+        checkpoint_manager=cm, translation_id="job1",
+        residue_reviews=[ResidueReviewItem("foreign", "desde", "我叫陈默")])
+    text = open(path, encoding="utf-8").read()
+    assert "Kept after a retry: 1 chunk(s)" in text
+    assert "desde" in text and "Electricity" not in text
