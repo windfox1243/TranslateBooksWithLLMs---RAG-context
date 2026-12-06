@@ -5,6 +5,7 @@ This module provides a unified translation workflow that works with any file for
 through the FormatAdapter interface.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
@@ -658,6 +659,10 @@ class GenericTranslator:
             from src.core import answer_acceptance
             reject_echo = answer_acceptance.languages_differ(source_language, target_language)
 
+            # Adapters that protect spans with [idN] placeholders (Markdown)
+            # use the existing placeholder prompt mode.
+            placeholder_format = self.adapter.placeholder_format
+
             last_context = ""
             failed_count = len(restored_failed)
             completed_count = len(restored_completed)
@@ -896,6 +901,8 @@ class GenericTranslator:
                             llm_client=llm_client,
                             log_callback=log_callback,
                             prompt_options=unit_prompt_options,
+                            has_placeholders=placeholder_format is not None,
+                            placeholder_format=placeholder_format,
                             on_raw_fallback=lambda _i=i: raw_fallback_units.add(_i),
                         )
 
@@ -1006,7 +1013,7 @@ class GenericTranslator:
                         f"Translation interrupted at unit {at_index+1}/{total_units}")
                 # Try to save partial output for TXT/SRT (fast reconstruction).
                 # For EPUB, partial output may not be valid, so we skip it.
-                if self.adapter.format_name in ['txt', 'srt']:
+                if self.adapter.format_name in ['txt', 'srt', 'md']:
                     try:
                         if log_callback:
                             log_callback("reconstruct_partial", "Saving partial output before interruption")
@@ -1230,7 +1237,12 @@ class GenericTranslator:
 
                         if sequential:
                             completed_translations_by_index[i] = translated_content
-                            last_context = previous_context_tail(translated_content)
+                            context_text = translated_content
+                            if placeholder_format is not None:
+                                # Placeholder numbers of another chunk would
+                                # only confuse the next request.
+                                context_text = re.sub(r'\[id\d+\]\s*', '', context_text)
+                            last_context = previous_context_tail(context_text)
 
                         if log_callback:
                             log_callback("unit_complete",

@@ -11,6 +11,8 @@ repos:
         name: Ensure correct end of file
       - id: trailing-whitespace
         name: Remove trailing whitespace
+        # Two trailing spaces are a Markdown hard line break: keep them.
+        args: [--markdown-linebreak-ext=md]
 
   # Sorted Python imports
   - repo: https://github.com/pycqa/isort

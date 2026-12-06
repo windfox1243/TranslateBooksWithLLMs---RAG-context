@@ -13,6 +13,7 @@ from .epub_adapter import EpubAdapter
 from .exceptions import FileFormatError, TranslationError, UnsupportedFormatError
 from .format_adapter import FormatAdapter
 from .generic_translator import GenericTranslator
+from .markdown_adapter import MarkdownAdapter
 
 # Refine-only entry point
 from .refine_file import refine_file
@@ -35,6 +36,7 @@ __all__ = [
     'TxtAdapter',
     'SrtAdapter',
     'EpubAdapter',
+    'MarkdownAdapter',
 
     # Unified translation entry point (Phase 6)
     'translate_file',

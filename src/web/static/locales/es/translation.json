@@ -11,7 +11,7 @@
   "custom_source_lang_placeholder": "Introduce un idioma de origen personalizado",
   "custom_target_lang_placeholder": "Introduce un idioma de destino personalizado",
   "drop_files_title": "Suelta archivos para traducir",
-  "drop_files_support": "Compatible con TXT, EPUB, SRT y DOCX",
+  "drop_files_support": "Compatible con TXT, Markdown, EPUB, SRT y DOCX",
   "drop_files_refine_title": "Suelta archivos para refinar (ya traducidos)",
   "drop_files_refine_support": "Pule una traducción existente — misma lengua de entrada y salida",
   "browse_files": "Explorar archivos",
