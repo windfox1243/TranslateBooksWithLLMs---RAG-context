@@ -19,7 +19,12 @@ from src.core.adapters import MarkdownAdapter
 from src.core.adapters.generic_translator import GenericTranslator
 from src.core.adapters.translate_file import get_file_type_from_path
 from src.core.markdown import (
-    decode_chunk, group_chunks, plan_chunk, rebuild, segment_markdown, segments_of,
+    decode_chunk,
+    group_chunks,
+    plan_chunk,
+    rebuild,
+    segment_markdown,
+    segments_of,
 )
 from src.persistence.checkpoint_manager import CheckpointManager
 from src.utils.file_detector import detect_file_type
