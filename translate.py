@@ -33,6 +33,7 @@ from src.config import (
     OPENROUTER_API_KEY,
     PARALLEL_TRANSLATIONS,
     POE_API_KEY,
+    WRITE_FAILURE_REPORT,
 )
 from src.core.adapters import refine_file, translate_file
 from src.persistence.checkpoint_manager import CheckpointManager
@@ -47,6 +48,32 @@ from src.tts.tts_config import (
 from src.utils.file_utils import generate_tts_for_translation, get_unique_output_path
 from src.utils.notifier import EVENT_FAILURE, EVENT_SUCCESS, notify
 from src.utils.unified_logger import LogType, setup_cli_logger
+
+
+def _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger):
+    """Write '<output>.report.txt' when --failure-report is on.
+
+    A failure to write it is logged and never changes the exit status.
+    """
+    if not args.output or not os.path.exists(args.output):
+        return
+    from src.core.adapters.translate_file import get_file_type_from_path
+    from src.core.failure_report import write_failure_report
+    try:
+        path = write_failure_report(
+            file_type=get_file_type_from_path(args.input),
+            output_path=args.output,
+            status='completed' if success is True else 'partial',
+            source_name=os.path.basename(args.input),
+            provider=args.provider,
+            model=args.model,
+            checkpoint_manager=checkpoint_manager,
+            translation_id=translation_id,
+        )
+    except Exception as e:
+        logger.warning(f"Could not write the failure report: {e}")
+        return
+    logger.info(f"Failure report written: {path}")
 
 
 def _exit_unless_succeeded(success, args, start_time, logger):
@@ -98,6 +125,7 @@ if __name__ == "__main__":
     parser.add_argument("--nim_api_key", default=NIM_API_KEY, help="NVIDIA NIM API key (required if using nim provider). Get your key at https://build.nvidia.com/")
     parser.add_argument("--parallel", type=int, default=PARALLEL_TRANSLATIONS, metavar="N", help=f"Number of chunks translated concurrently (default: {PARALLEL_TRANSLATIONS}). Only cloud providers benefit; local providers (Ollama) are forced to 1. Values > 1 drop cross-chunk context chaining.")
     parser.add_argument("--no-color", action="store_true", help="Disable colored output.")
+    parser.add_argument("--failure-report", action="store_true", default=WRITE_FAILURE_REPORT, dest="failure_report", help="When the job finishes, write '<output name>.report.txt' next to the output listing the chunks left untranslated (default: WRITE_FAILURE_REPORT from .env, false).")
 
     # Prompt options (optional system prompt instructions)
     prompt_group = parser.add_argument_group('Prompt Options', 'Optional instructions to include in the translation prompt')
@@ -336,6 +364,8 @@ if __name__ == "__main__":
                 prompt_options=prompt_options,
                 parallel_workers=args.parallel
             ))
+            if args.failure_report:
+                _write_cli_failure_report(args, success, checkpoint_manager, translation_id, logger)
             _exit_unless_succeeded(success, args, start_time, logger)
 
             logger.info("Translation Completed Successfully", LogType.TRANSLATION_END, {

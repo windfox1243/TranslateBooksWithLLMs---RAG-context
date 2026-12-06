@@ -43,6 +43,8 @@
   "naming_convention_help": "プレースホルダー: {originalName}、{targetLang}、{sourceLang}、{model}、{date}、{datetime}、{ext}<br>例: {originalName} ({targetLang}) ({model})_{date}.{ext}",
   "disable_auto_pause_title": "レート制限 (HTTP 429) で自動的に一時停止しない",
   "disable_auto_pause_description": "デフォルトでは、プロバイダーがレート制限を行った後、翻訳が一時停止し、手動で再開するよう求められます。これを有効にすると翻訳を継続したまま <code>Retry-After</code> 秒 (またはデフォルトで 60 秒) 待機し、最後のチェックポイントから自動的に再開します。無料枠 API で長編小説を翻訳する際に便利です。自動再開をキャンセルするには、いつでも「中断」をクリックしてください。",
+  "failure_report_title": "出力の横に失敗レポートを書き出す",
+  "failure_report_description": "翻訳が終わったとき、出力と同じ名前のテキストファイル（例：「Book (French).report.txt」）を書き出し、原文の言語のまま残ったチャンクを列挙します。Calibre やエディターですぐにそのチャンクへ移動できます。",
   "parallel_workers_label": "並列リクエスト",
   "parallel_workers_input_title": "同時に翻訳するチャンク数",
   "parallel_workers_help": "並行リクエストに対応したクラウドプロバイダーで複数のチャンクを同時に翻訳します。1 にすると元の逐次処理の動作を維持します。値を大きくすると高速になりますが、レート制限に達する可能性があり、一貫性のためのチャンク間コンテキストが無効になります。ローカルプロバイダー（Ollama）では無視されます。",

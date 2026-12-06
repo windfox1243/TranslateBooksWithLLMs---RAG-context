@@ -112,6 +112,8 @@ _RELOADABLE_ENV_SETTINGS = (
     ('DISABLE_AUTO_PAUSE',   'DISABLE_AUTO_PAUSE',   'false'),
     ('ADDRESSING_MERGE_CONFIDENCE_THRESHOLD', 'ADDRESSING_MERGE_CONFIDENCE_THRESHOLD', '0.80'),
     ('ENABLE_CHUNK_REFLECTION', 'ENABLE_CHUNK_REFLECTION', 'false'),
+    # Write `<output>.report.txt` listing the chunks a job left untranslated.
+    ('WRITE_FAILURE_REPORT', 'WRITE_FAILURE_REPORT', 'false'),
     # economy / balanced / quality; see src/core/cost_presets.py.
     ('COST_PRESET',             'COST_PRESET',             'balanced'),
     ('EDITOR_PROVIDER',          'EDITOR_PROVIDER',          ''),
@@ -178,7 +180,7 @@ _RELOADABLE_ENV_SETTINGS = (
 
 _BOOL_ATTRS = {
     'NOTIFY_ON_SUCCESS', 'NOTIFY_ON_FAILURE', 'NOTIFY_ON_INTERRUPTION',
-    'BYPASS_CONTEXT_GATING'
+    'BYPASS_CONTEXT_GATING', 'WRITE_FAILURE_REPORT',
 }
 _NOTIFY_INT_ATTRS = {'NOTIFY_TIMEOUT_SECONDS'}
 _INT_ATTRS = {
