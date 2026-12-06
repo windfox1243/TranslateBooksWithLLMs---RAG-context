@@ -66,3 +66,6 @@ credentials.*
 *_secret.*
 *_credentials.*
 .wiki_repo_archive/
+
+# Prompt eval run outputs
+tests/prompt_eval/runs/
