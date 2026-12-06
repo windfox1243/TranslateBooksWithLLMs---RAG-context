@@ -32,7 +32,7 @@ from src.core.glossary.models import GlossaryConfig
 from src.core.llm.exceptions import RateLimitError
 
 _NER_UPLOAD_MAX_BYTES = 100 * 1024 * 1024
-_NER_TEXT_EXTS = {'.txt', '.srt'}
+_NER_TEXT_EXTS = {'.txt', '.srt', '.md', '.markdown'}
 _NER_RICH_EXTS = {'.epub', '.docx'}
 _NER_SUPPORTED_EXTS = _NER_TEXT_EXTS | _NER_RICH_EXTS
 

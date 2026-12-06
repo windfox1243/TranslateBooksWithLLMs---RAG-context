@@ -187,7 +187,7 @@ def _extract_text_for_estimation(file_path: Path) -> str:
     """
     suffix = file_path.suffix.lower()
 
-    if suffix in ('.txt', '.srt'):
+    if suffix in ('.txt', '.srt', '.md', '.markdown'):
         try:
             return file_path.read_text(encoding='utf-8', errors='replace')
         except OSError as e:

@@ -2,11 +2,11 @@
 Unified file translation function using the adapter pattern.
 
 This module provides a single entry point for translating files of any supported
-format (TXT, SRT, EPUB, DOCX) using format-specific adapters.
+format (TXT, Markdown, SRT, EPUB, DOCX) using format-specific adapters.
 
 File type detection supports:
-1. Known extensions (.txt, .epub, .srt, .docx)
-2. Content-based detection for unknown extensions (e.g., .log, .md, .text -> txt)
+1. Known extensions (.txt, .md, .epub, .srt, .docx)
+2. Content-based detection for unknown extensions (e.g., .log, .text -> txt)
 3. Automatic routing to appropriate processors
 """
 
@@ -24,6 +24,7 @@ from src.utils.progress_logging import emit_progress_log
 from .epub_adapter import EpubAdapter
 from .exceptions import UnsupportedFormatError
 from .generic_translator import GenericTranslator
+from .markdown_adapter import MarkdownAdapter
 from .srt_adapter import SrtAdapter
 from .txt_adapter import TxtAdapter
 
@@ -355,6 +356,7 @@ async def translate_file(
         'srt': SrtAdapter,
         # Note: 'epub' uses legacy path above
         # Note: 'docx' uses legacy path above
+        'md': MarkdownAdapter,
     }
 
     adapter_class = adapter_map.get(detected_type)
@@ -428,12 +430,14 @@ def get_file_type_from_path(filepath: str) -> str:
         filepath: Path to the file
 
     Returns:
-        File type string: 'txt', 'srt', 'epub', or 'unknown'
+        File type string: 'txt', 'md', 'srt', 'epub', or 'unknown'
     """
     _, ext = os.path.splitext(filepath.lower())
 
     type_map = {
         '.txt': 'txt',
+        '.md': 'md',
+        '.markdown': 'md',
         '.srt': 'srt',
         '.epub': 'epub',
         '.docx': 'docx',
@@ -487,6 +491,7 @@ async def build_translated_output(
     # Map file types to adapters
     adapter_map = {
         'txt': TxtAdapter,
+        'md': MarkdownAdapter,
         'srt': SrtAdapter,
         'epub': EpubAdapter,
     }

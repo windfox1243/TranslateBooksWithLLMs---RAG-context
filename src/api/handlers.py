@@ -678,15 +678,23 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
                 await _phase_boundary_review_repair('translation')
 
             # Optional chained refinement pass on the translated output.
+            # The refinement pass has no Markdown support yet.
+            refine_unsupported = config.get('file_type') == 'md'
             should_refine_after = (
                 config.get('refine_after')
+                and not refine_unsupported
                 and translation_success
                 and os.path.exists(output_filepath_on_server)
                 and not state_manager.get_translation_field(translation_id, 'interrupted')
                 and state_manager.get_translation_field(translation_id, 'status')
                     not in ('error', 'partial', 'rate_limited')
             )
-            if config.get('refine_after') and not should_refine_after:
+            if config.get('refine_after') and refine_unsupported:
+                _log_message_callback(
+                    "refine_after_unsupported",
+                    "⚠️ Refinement pass skipped: it is not available for Markdown files yet.",
+                )
+            elif config.get('refine_after') and not should_refine_after:
                 _log_message_callback(
                     "refine_after_skipped",
                     "⚠️ Refinement pass skipped because translation did not finish cleanly.",

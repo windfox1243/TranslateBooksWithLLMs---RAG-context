@@ -10,11 +10,12 @@
 
 A desktop app that translates **books**, **subtitles**, and **documents** with AI - local or cloud. Drop a file, pick a language, get the result.
 
-**Formats:** EPUB, SRT, DOCX, TXT
+**Formats:** EPUB, SRT, DOCX, TXT, Markdown
 
 - **No size limit.** Process documents of any length - from a single page to thousand-page novels. The intelligent chunking system handles unlimited content while preserving context between segments.
 - **Perfect preservation.** Your documents come out exactly as they went in: EPUB formatting, styles, and structure remain intact. SRT timecodes stay perfectly synchronized. Every tag, every timestamp, every formatting detail is preserved.
 - **Resume anytime.** Interrupted translation? Pick up exactly where you left off. The checkpoint system saves progress automatically.
+- **Markdown.** `.md` and `.markdown` files keep their structure byte for byte: heading, list and blockquote markers, indentation, table pipes, horizontal rules and front matter are never touched. Fenced and indented code blocks, inline code, link and image URLs and HTML are never sent to the model; link text, image alt text, headings, paragraphs, list items and table cells are translated. HTML blocks stay untranslated, and the refinement pass is not available for Markdown yet.
 
 [<img width="867" height="861" alt="image" src="https://github.com/user-attachments/assets/3efcb2a4-e1f0-4d18-ac90-1068a694a2da">](https://github.com/user-attachments/assets/3efcb2a4-e1f0-4d18-ac90-1068a694a2da)
 
