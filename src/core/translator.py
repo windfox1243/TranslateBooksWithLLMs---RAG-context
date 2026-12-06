@@ -472,6 +472,10 @@ async def _make_llm_request_with_adaptive_context(
     reduction_attempt = 0
     last_response: Optional[LLMResponse] = None
     used_raw_fallback = False
+    # One plain repeat of the request for an unclosed tag, once the context
+    # cannot (or need not) grow: on cloud providers this cut-off is usually
+    # transient and the same prompt goes through on the next call.
+    unclosed_retry_left = True
 
     def _finish(combined):
         # was_fallback must survive a later split request overwriting
@@ -605,6 +609,16 @@ async def _make_llm_request_with_adaptive_context(
                                 "🔄 Model stopped before closing tag. Retrying with larger context...")
                         context_manager.increase_context()
                         continue  # Retry with larger context
+                    # A provider-reported output limit is not retried: the
+                    # same prompt would hit the same limit.
+                    if unclosed_retry_left and not llm_response.was_truncated:
+                        unclosed_retry_left = False
+                        if log_callback:
+                            log_callback("unclosed_tag_retry",
+                                "🔄 Response opened the translation tag but never closed it "
+                                f"(finish_reason: {llm_response.finish_reason or 'unknown'}). "
+                                "Retrying once...")
+                        continue
 
                 # For EPUB with placeholders, failing to extract is CRITICAL
                 # because using the raw response would include <TRANSLATION> tags in the HTML
