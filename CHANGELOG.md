@@ -3,6 +3,15 @@
 User-visible changes only, one short entry each. Entries for 1.x releases are
 in [docs/changelog-archive.md](docs/changelog-archive.md).
 
+## Unreleased
+
+### Added
+
+- Markdown (`.md`, `.markdown`) files can be translated with their structure kept.
+- Opt-in failure report: a finished job can write `<output>.report.txt` listing
+  the chunks left in the source language. Turn it on in the web settings, with
+  `--failure-report` on the CLI, or with `WRITE_FAILURE_REPORT` in `.env`.
+
 ## 2.0.0 - 2026-11-23
 
 The fork now versions independently of upstream. Its git history was

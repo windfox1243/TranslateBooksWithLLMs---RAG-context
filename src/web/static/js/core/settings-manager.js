@@ -166,6 +166,7 @@ export const SettingsManager = {
             { id: 'nimApiKey', event: 'input' },
             { id: 'disableAutoPause', event: 'change' },
             { id: 'bypassContextGating', event: 'change' },
+            { id: 'failureReport', event: 'change' },
             { id: 'enableReflection', event: 'change' },
             { id: 'costPreset', event: 'change' },
             { id: 'editorProvider', event: 'change' },
@@ -579,6 +580,10 @@ export const SettingsManager = {
             // Save bypass context gating flag (runtime behavior default)
             const bypassContextGatingCheckbox = DomHelpers.getElement('bypassContextGating');
             envSettings['BYPASS_CONTEXT_GATING'] = (bypassContextGatingCheckbox && bypassContextGatingCheckbox.checked) ? 'true' : 'false';
+
+            // Save failure report flag (runtime behavior default)
+            const failureReportCheckbox = DomHelpers.getElement('failureReport');
+            envSettings['WRITE_FAILURE_REPORT'] = (failureReportCheckbox && failureReportCheckbox.checked) ? 'true' : 'false';
 
             // Save chunk reflection flag (runtime behavior default)
             const enableReflectionCheckbox = DomHelpers.getElement('enableReflection');
