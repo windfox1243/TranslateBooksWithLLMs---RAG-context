@@ -159,7 +159,7 @@ class SecureFileHandler:
     # The system will detect the actual content type for unknown extensions
     ALLOWED_EXTENSIONS: Set[str] = {
         # Primary supported formats (with dedicated processors)
-        '.txt', '.epub', '.srt', '.docx',
+        '.txt', '.epub', '.srt', '.docx', '.fb2',
         # Common text file extensions (will be processed as plain text)
         '.text', '.log', '.md', '.markdown', '.rst', '.asc',
         # Configuration/data files (text-based, can be translated)
@@ -404,6 +404,7 @@ class SecureFileHandler:
                 '.epub': self._validate_epub_file,
                 '.srt': self._validate_srt_file,
                 '.docx': self._validate_docx_file,
+                '.fb2': self._validate_fb2_file,
             }
 
             # Check if we have a dedicated validator for this extension
@@ -624,6 +625,25 @@ class SecureFileHandler:
                 is_valid=False,
                 error_message=f"SRT file validation failed: {str(e)}"
             )
+
+    def _validate_fb2_file(self, file_path: Path) -> FileValidationResult:
+        """Validate an FB2 file: well-formed XML whose root is <FictionBook>.
+
+        Parsed with entity expansion and network access disabled (the same
+        parser the translator uses).
+        """
+        try:
+            from src.core.fb2.document import Fb2Error, parse_fb2
+            with open(file_path, 'rb') as f:
+                data = f.read()
+            parse_fb2(data)
+            return FileValidationResult(is_valid=True, file_path=file_path)
+        except Fb2Error as e:
+            return FileValidationResult(is_valid=False,
+                                        error_message=f"FB2 validation failed: {e}")
+        except Exception as e:
+            return FileValidationResult(is_valid=False,
+                                        error_message=f"FB2 validation failed: {str(e)}")
 
     def _validate_docx_file(self, file_path: Path) -> FileValidationResult:
         """Validate DOCX file structure"""

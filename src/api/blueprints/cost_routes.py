@@ -200,6 +200,14 @@ def _extract_text_for_estimation(file_path: Path) -> str:
     if suffix == '.docx':
         return _extract_docx_text(file_path)
 
+    if suffix == '.fb2':
+        try:
+            from src.core.fb2.document import extract_plain_text
+            return extract_plain_text(file_path.read_bytes())
+        except Exception as e:
+            logger.warning("Failed to read FB2 %s: %s", file_path, e)
+            return ''
+
     try:
         return file_path.read_text(encoding='utf-8', errors='replace')
     except OSError:

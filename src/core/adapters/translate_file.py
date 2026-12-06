@@ -2,10 +2,10 @@
 Unified file translation function using the adapter pattern.
 
 This module provides a single entry point for translating files of any supported
-format (TXT, Markdown, SRT, EPUB, DOCX) using format-specific adapters.
+format (TXT, Markdown, SRT, EPUB, DOCX, FB2) using format-specific adapters.
 
 File type detection supports:
-1. Known extensions (.txt, .md, .epub, .srt, .docx)
+1. Known extensions (.txt, .md, .epub, .srt, .docx, .fb2)
 2. Content-based detection for unknown extensions (e.g., .log, .text -> txt)
 3. Automatic routing to appropriate processors
 """
@@ -350,6 +350,61 @@ async def translate_file(
         )
         return result.get('success', False)
 
+    # FB2 reuses the EPUB/DOCX placeholder pipeline on its text blocks; the
+    # rest of the XML is written back unchanged. (Ported from upstream 75bd2c4b.)
+    if detected_type == 'fb2':
+        from src.core.fb2.translator import translate_fb2_file
+        from src.core.llm.runtime import build_draft_and_editor_clients
+
+        fb2_prompt_options = dict(prompt_options or {})
+        llm_client, editor_client, _, editor_spec = build_draft_and_editor_clients(
+            draft_provider=llm_provider,
+            draft_model=model_name,
+            draft_endpoint=llm_api_endpoint,
+            prompt_options=fb2_prompt_options,
+            credentials={
+                "gemini_api_key": gemini_api_key,
+                "openai_api_key": openai_api_key,
+                "openrouter_api_key": openrouter_api_key,
+                "mistral_api_key": mistral_api_key,
+                "deepseek_api_key": deepseek_api_key,
+                "poe_api_key": poe_api_key,
+                "nim_api_key": nim_api_key,
+            },
+            context_window=context_window,
+            log_callback=log_callback,
+        )
+        fb2_prompt_options.update({
+            "_editor_llm_client": editor_client,
+            "editor_provider_resolved": editor_spec.provider,
+            "editor_model_resolved": editor_spec.model,
+            "llm_provider": llm_provider,
+            "model": model_name,
+            "translation_id": translation_id,
+            "file_type": "fb2",
+        })
+        result = await translate_fb2_file(
+            input_filepath=input_filepath,
+            output_filepath=output_filepath,
+            source_language=source_language,
+            target_language=target_language,
+            model_name=model_name,
+            llm_client=llm_client,
+            max_tokens_per_chunk=max_tokens_per_chunk,
+            log_callback=log_callback,
+            stats_callback=stats_callback,
+            prompt_options=fb2_prompt_options,
+            max_retries=1,
+            context_manager=None,
+            check_interruption_callback=check_interruption_callback,
+            checkpoint_manager=checkpoint_manager,
+            translation_id=translation_id,
+            parallel_workers=parallel_workers,
+            bilingual=bilingual_output,
+            continuation_base_id=additional_config.get('continuation_base_id'),
+        )
+        return result.get('success', False)
+
     # Map detected file types to adapters
     adapter_map = {
         'txt': TxtAdapter,
@@ -361,7 +416,7 @@ async def translate_file(
 
     adapter_class = adapter_map.get(detected_type)
     if not adapter_class:
-        supported = ', '.join(['txt', 'srt', 'epub', 'docx'])
+        supported = ', '.join(['txt', 'md', 'srt', 'epub', 'docx', 'fb2'])
         raise UnsupportedFormatError(
             f"Unsupported file format: {detected_type}. Supported formats: {supported}"
         )
@@ -430,7 +485,7 @@ def get_file_type_from_path(filepath: str) -> str:
         filepath: Path to the file
 
     Returns:
-        File type string: 'txt', 'md', 'srt', 'epub', or 'unknown'
+        File type string: 'txt', 'md', 'srt', 'epub', 'docx', 'fb2', or 'unknown'
     """
     _, ext = os.path.splitext(filepath.lower())
 
@@ -441,6 +496,7 @@ def get_file_type_from_path(filepath: str) -> str:
         '.srt': 'srt',
         '.epub': 'epub',
         '.docx': 'docx',
+        '.fb2': 'fb2',
     }
 
     return type_map.get(ext, 'unknown')
