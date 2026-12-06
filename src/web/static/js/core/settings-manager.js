@@ -62,6 +62,13 @@ export const SettingsManager = {
 
         this.loadLocalPreferences();
 
+        // "Keep italics" is a sub-option of Plain Text Mode: only usable while it is on
+        const plainTextModeCheckbox = DomHelpers.getElement('plainTextMode');
+        if (plainTextModeCheckbox) {
+            plainTextModeCheckbox.addEventListener('change', () => this.updatePlainTextSubOptions());
+        }
+        this.updatePlainTextSubOptions();
+
         // Listen for custom instructions loaded event
         window.addEventListener('customInstructionsLoaded', () => {
             this.applyPendingCustomInstructionSelection();
@@ -77,6 +84,24 @@ export const SettingsManager = {
             this._setupAutoSaveListeners();
             isInitializing = false;
         }, 500);
+    },
+
+    /**
+     * Enable the "Keep italics" sub-option only while Plain Text Mode is checked.
+     * Its own checked state is kept so the choice survives toggling the parent;
+     * the request builders ignore it while the parent is off.
+     */
+    updatePlainTextSubOptions() {
+        const plainTextCheckbox = DomHelpers.getElement('plainTextMode');
+        const keepEmphasisCheckbox = DomHelpers.getElement('plainTextKeepEmphasis');
+        if (!keepEmphasisCheckbox) return;
+
+        const enabled = !!(plainTextCheckbox && plainTextCheckbox.checked);
+        keepEmphasisCheckbox.disabled = !enabled;
+        const item = DomHelpers.getElement('plainTextKeepEmphasisItem');
+        if (item) {
+            item.classList.toggle('option-item--disabled', !enabled);
+        }
     },
 
     /**
@@ -131,6 +156,7 @@ export const SettingsManager = {
             { id: 'textCleanup', event: 'change' },
             { id: 'bilingualMode', event: 'change' },
             { id: 'plainTextMode', event: 'change' },
+            { id: 'plainTextKeepEmphasis', event: 'change' },
             { id: 'chapterMode', event: 'change' },
             { id: 'enableReflection', event: 'change' },
             { id: 'costPreset', event: 'change' },
@@ -353,6 +379,13 @@ export const SettingsManager = {
                 plainTextCheckbox.checked = prefs.plainTextMode;
             }
         }
+        if (prefs.plainTextKeepEmphasis !== undefined) {
+            const keepEmphasisCheckbox = DomHelpers.getElement('plainTextKeepEmphasis');
+            if (keepEmphasisCheckbox) {
+                keepEmphasisCheckbox.checked = prefs.plainTextKeepEmphasis;
+            }
+        }
+        this.updatePlainTextSubOptions();
         if (prefs.chapterMode !== undefined) {
             const chapterModeCheckbox = DomHelpers.getElement('chapterMode');
             if (chapterModeCheckbox) {
@@ -458,6 +491,7 @@ export const SettingsManager = {
         const textCleanupCheckbox = DomHelpers.getElement('textCleanup');
         const bilingualModeCheckbox = DomHelpers.getElement('bilingualMode');
         const plainTextModeCheckbox = DomHelpers.getElement('plainTextMode');
+        const keepEmphasisCheckbox = DomHelpers.getElement('plainTextKeepEmphasis');
         const chapterModeCheckbox = DomHelpers.getElement('chapterMode');
         const enableReflectionCheckbox = DomHelpers.getElement('enableReflection');
 
@@ -468,6 +502,7 @@ export const SettingsManager = {
             textCleanup: textCleanupCheckbox ? textCleanupCheckbox.checked : false,
             bilingualMode: bilingualModeCheckbox ? bilingualModeCheckbox.checked : false,
             plainTextMode: plainTextModeCheckbox ? plainTextModeCheckbox.checked : false,
+            plainTextKeepEmphasis: keepEmphasisCheckbox ? keepEmphasisCheckbox.checked : false,
             chapterMode: chapterModeCheckbox ? chapterModeCheckbox.checked : false,
             enableReflection: enableReflectionCheckbox ? enableReflectionCheckbox.checked : false,
             costPreset: DomHelpers.getValue('costPreset') || 'balanced',
