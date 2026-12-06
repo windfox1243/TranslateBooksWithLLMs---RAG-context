@@ -144,6 +144,23 @@ def _with_cost_preset_and_call_report(fn: Callable) -> Callable:
     return wrapper
 
 
+def scope_format_prompt_options(file_type: str, prompt_options: Dict[str, Any]) -> Dict[str, Any]:
+    """Drop the prompt options that do not apply to this file format.
+
+    The keep-italics option only exists in EPUB Plain Text Mode: every other
+    format and EPUB placeholder mode never see it, which keeps their prompts
+    byte-identical whatever the client sent. The caller's dict is not changed.
+    (Ported from upstream 8016d1a3.)
+    """
+    from src.prompts.prompts import PLAIN_TEXT_KEEP_EMPHASIS_OPTION
+    if PLAIN_TEXT_KEEP_EMPHASIS_OPTION in prompt_options and (
+        file_type != 'epub' or not prompt_options.get('plain_text_mode')
+    ):
+        prompt_options = dict(prompt_options)
+        prompt_options.pop(PLAIN_TEXT_KEEP_EMPHASIS_OPTION, None)
+    return prompt_options
+
+
 @_with_cost_preset_and_call_report
 async def translate_file(
     input_filepath: str,
@@ -273,6 +290,8 @@ async def translate_file(
                 f"Cannot determine file type for: {ext}. "
                 f"The file does not appear to be a supported format."
             )
+
+    prompt_options = scope_format_prompt_options(detected_type, prompt_options)
 
     # Log detected type if different from extension
     if log_callback and detected_type != ext.lstrip('.'):

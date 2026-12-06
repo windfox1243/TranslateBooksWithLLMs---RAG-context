@@ -915,6 +915,11 @@ export const FormManager = {
                 text_cleanup: DomHelpers.getElement('textCleanup')?.checked || false,
                 refine: false,
                 plain_text_mode: DomHelpers.getElement('plainTextMode')?.checked || false,
+                // Sub-option of Plain Text Mode: ignored while the parent is off
+                plain_text_keep_emphasis: Boolean(
+                    DomHelpers.getElement('plainTextMode')?.checked
+                    && DomHelpers.getElement('plainTextKeepEmphasis')?.checked
+                ),
                 chapter_mode: DomHelpers.getElement('chapterMode')?.checked || false,
                 custom_instruction_file: DomHelpers.getValue('customInstructionSelect') || '',
                 novel_context_file: DomHelpers.getValue('novelContextSelect') || '',
@@ -1104,6 +1109,7 @@ window.loadSelectedProfile = async function() {
             bypassContextGating: data.bypass_context_gating,
             enableReflection: data.reflection_mode,
             plainTextMode: data.plain_text_mode,
+            plainTextKeepEmphasis: data.plain_text_keep_emphasis,
             chapterMode: data.chapter_mode,
             disableAutoPause: data.auto_pause_on_rate_limit === undefined
                 ? undefined
@@ -1114,6 +1120,7 @@ window.loadSelectedProfile = async function() {
             const element = document.getElementById(id);
             if (element && value !== undefined) element.checked = value;
         });
+        SettingsManager.updatePlainTextSubOptions();
         if (data.editor_provider !== undefined || data.editor_model !== undefined) {
             EditorModelManager.setSelection(
                 data.editor_provider || '',
@@ -1183,6 +1190,7 @@ window.promptSaveProfile = async function() {
             formData.prompt_options?.auto_review_repair_threshold ?? 3
         ),
         plain_text_mode: !!formData.prompt_options?.plain_text_mode,
+        plain_text_keep_emphasis: !!formData.prompt_options?.plain_text_keep_emphasis,
         chapter_mode: !!formData.prompt_options?.chapter_mode,
         auto_pause_on_rate_limit: formData.auto_pause_on_rate_limit,
         parallel_workers: formData.parallel_workers,

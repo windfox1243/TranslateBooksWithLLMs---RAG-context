@@ -49,6 +49,7 @@ const TARGETS = {
     noPause:      { tab: 'settings', section: 'settings', focus: 'disableAutoPause' },
     bilingual:    { tab: 'settings', section: 'prompt',   focus: 'bilingualMode' },
     plainText:    { tab: 'settings', section: 'prompt',   focus: 'plainTextMode' },
+    keepEmphasis: { tab: 'settings', section: 'prompt',   focus: 'plainTextKeepEmphasis' },
     chapter:      { tab: 'settings', section: 'prompt',   focus: 'chapterMode' },
     ocr:          { tab: 'settings', section: 'prompt',   focus: 'textCleanup' },
     glossary:     { tab: 'settings', section: 'prompt',   focus: 'glossarySelect' },
@@ -138,6 +139,10 @@ function buildChips() {
 
     if (isChecked('bilingualMode'))     chips.push({ key: 'bilingual', label: t('translation:summary_bilingual') });
     if (isChecked('plainTextMode'))     chips.push({ key: 'plainText', label: t('translation:summary_plain_text_mode') });
+    // Sub-option: only meaningful (and only sent) while Plain Text Mode is on
+    if (isChecked('plainTextMode') && isChecked('plainTextKeepEmphasis')) {
+        chips.push({ key: 'keepEmphasis', label: t('translation:summary_plain_text_keep_emphasis') });
+    }
     if (isChecked('chapterMode'))       chips.push({ key: 'chapter', label: t('translation:summary_chapter_mode') });
     if (isChecked('textCleanup'))       chips.push({ key: 'ocr', label: t('translation:summary_ocr_cleanup') });
     if (isChecked('disableAutoPause'))  chips.push({ key: 'noPause', label: t('translation:summary_no_auto_pause') });
@@ -289,7 +294,7 @@ const WATCHED_IDS = [
     'llmProvider', 'model',
     'sourceLang', 'customSourceLang',
     'targetLang', 'customTargetLang',
-    'bilingualMode', 'plainTextMode', 'chapterMode',
+    'bilingualMode', 'plainTextMode', 'plainTextKeepEmphasis', 'chapterMode',
     'textCleanup', 'disableAutoPause',
     'glossarySelect', 'customInstructionSelect',
 ];

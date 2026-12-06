@@ -73,6 +73,10 @@ class TranslationMetrics:
     retry_distribution: Dict[int, int] = field(default_factory=dict)
     """Map of retry_count -> number_of_chunks. Example: {0: 85, 1: 10, 2: 5}"""
 
+    # === Plain Text Mode italics (keep-italics option) ===
+    emphasis: Dict[str, int] = field(default_factory=dict)
+    """Rebuild counters: source_spans, kept_spans, recovered_spans, rejected_paragraphs."""
+
     # === Chunk Size Stats ===
     min_chunk_size: int = field(default_factory=lambda: float('inf'))
     max_chunk_size: int = 0
@@ -549,6 +553,9 @@ class TranslationMetrics:
         if other.min_chunk_size != float('inf'):
             self.min_chunk_size = min(self.min_chunk_size, other.min_chunk_size)
         self.max_chunk_size = max(self.max_chunk_size, other.max_chunk_size)
+
+        for key, value in other.emphasis.items():
+            self.emphasis[key] = self.emphasis.get(key, 0) + value
 
         # Merge retry distribution
         for attempt, count in other.retry_distribution.items():

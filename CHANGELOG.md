@@ -13,6 +13,8 @@ in [docs/changelog-archive.md](docs/changelog-archive.md).
 - Opt-in failure report: a finished job can write `<output>.report.txt` listing
   the chunks left in the source language. Turn it on in the web settings, with
   `--failure-report` on the CLI, or with `WRITE_FAILURE_REPORT` in `.env`.
+- Keep italics: an opt-in sub-option of Plain Text Mode keeps `<i>`/`<em>`
+  in EPUB files; a paragraph whose italics come back broken is written plain.
 
 ## 2.0.0 - 2026-11-23
 

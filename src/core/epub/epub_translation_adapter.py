@@ -14,6 +14,25 @@ from .container import TranslationContainer
 from .exceptions import BodyExtractionError, XmlParsingError
 
 
+def _report_emphasis(emphasis, stats, log_callback) -> None:
+    """Log one document's italics counters and keep them on its stats.
+
+    emphasis is what replace_body_with_paragraphs returned: None unless the
+    keep-italics option is on. A document without any italics logs nothing.
+    """
+    if not emphasis or not emphasis.get("source_spans"):
+        return
+    stats.emphasis = dict(emphasis)
+    if log_callback:
+        recovered = emphasis.get("recovered_spans", 0)
+        log_callback(
+            "plain_text_emphasis",
+            f"Italics: {emphasis['kept_spans']}/{emphasis['source_spans']} spans kept, "
+            + (f"{recovered} recovered from Markdown *...*, " if recovered else "")
+            + f"{emphasis['rejected_paragraphs']} paragraph(s) fell back to plain",
+        )
+
+
 class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
     """
     Adaptateur pour traduire des documents XHTML/EPUB.
@@ -331,7 +350,10 @@ class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
         structure (block tags preserved, images reattached after their parent
         paragraph, inline formatting dropped).
         """
-        from src.core.common.plain_text_pipeline import translate_paragraphs_plain
+        from src.core.common.plain_text_pipeline import (
+            plain_text_keep_emphasis,
+            translate_paragraphs_plain,
+        )
 
         from .plain_extractor import (
             extract_plain_paragraphs,
@@ -348,7 +370,9 @@ class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
                 log_callback("plain_text_no_body", f"⚠️ {file_href or 'document'}: no <body> found, skipping")
             return False, TranslationMetrics()
 
-        paragraphs_text, paragraphs_tag, images_by_paragraph, paragraphs_attrib = extract_plain_paragraphs(body)
+        keep_emphasis = plain_text_keep_emphasis(prompt_options)
+        paragraphs_text, paragraphs_tag, images_by_paragraph, paragraphs_attrib = extract_plain_paragraphs(
+            body, keep_emphasis=keep_emphasis)
 
         if log_callback:
             log_callback(
@@ -375,6 +399,7 @@ class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
             translation_id=translation_id,
             global_chunk_offset=global_chunk_offset,
             continuation_base_id=continuation_base_id,
+            keep_emphasis=keep_emphasis,
         )
 
         if was_interrupted:
@@ -382,7 +407,7 @@ class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
             # we leave the body untouched so the partial output keeps the source text.
             return False, stats
 
-        replace_body_with_paragraphs(
+        emphasis = replace_body_with_paragraphs(
             body_element=body,
             translated_paragraphs=translated,
             paragraphs_tag=paragraphs_tag,
@@ -395,6 +420,8 @@ class EpubTranslationAdapter(TranslationAdapter[etree._Element, bool]):
             # Carry each source block's attributes (class, id, xml:lang, ...)
             # onto the rebuilt element instead of emitting a bare tag.
             paragraphs_attrib=paragraphs_attrib,
+            keep_emphasis=keep_emphasis,
         )
+        _report_emphasis(emphasis, stats, log_callback)
 
         return True, stats

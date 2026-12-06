@@ -219,6 +219,7 @@
   "summary_no_auto_pause": "Sin auto-pausa",
   "summary_bilingual": "Bilingüe",
   "summary_plain_text_mode": "Modo texto plano",
+  "summary_plain_text_keep_emphasis": "Cursivas conservadas",
   "summary_chapter_mode": "Por capítulos",
   "summary_ocr_cleanup": "Limpieza OCR",
   "summary_glossary": "Glosario: {{name}}",

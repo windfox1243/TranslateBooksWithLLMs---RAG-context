@@ -618,6 +618,33 @@ Use only accepted graph facts. Situational facts apply only to the current scene
 # TRANSLATION PROMPT FUNCTIONS
 # ============================================================================
 
+# prompt_options key for the opt-in "keep italics" setting of EPUB Plain Text
+# Mode. When True, <i>/<em> spans reach the LLM as literal <i>...</i> /
+# <em>...</em> markers and are rebuilt as real elements after validation.
+# (Ported from upstream 8016d1a3.)
+PLAIN_TEXT_KEEP_EMPHASIS_OPTION = 'plain_text_keep_emphasis'
+
+
+def _build_emphasis_markers_section(prompt_options: dict, has_placeholders: bool) -> str:
+    """Tell the model to keep the literal italics markers (Plain Text Mode only).
+
+    Returns "" unless the keep-italics option is on and the request carries no
+    placeholders, so every other prompt stays byte-identical. Code downstream
+    validates the markers and strips any other tag, so a short rule is enough.
+    """
+    if has_placeholders or not prompt_options:
+        return ""
+    if prompt_options.get(PLAIN_TEXT_KEEP_EMPHASIS_OPTION) is not True:
+        return ""
+    return """
+# ITALICS MARKERS
+
+The text contains <i>...</i> or <em>...</em> pairs that mark italics.
+- Keep each pair around the translated words that carry the same emphasis
+- Add no other tag and no markdown formatting symbol (*, _, #)
+"""
+
+
 def generate_translation_prompt(
     main_content: str,
     context_before: str,
@@ -698,6 +725,7 @@ def generate_translation_prompt(
         placeholder_section = build_placeholder_section(source_language, target_language, placeholder_format)
     else:
         placeholder_section = ""
+    placeholder_section += _build_emphasis_markers_section(prompt_options, has_placeholders)
 
     # Build optional prompt sections based on prompt_options
     optional_sections = _build_optional_prompt_sections(prompt_options)
