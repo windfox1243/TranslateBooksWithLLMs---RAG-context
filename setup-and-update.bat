@@ -36,7 +36,7 @@ if exist "venv\Scripts\python.exe" (
 
 if not defined PYTHON_CMD (
     echo [X] Python is not installed or not in PATH
-    echo     Please install Python 3.8+ from https://www.python.org/
+    echo     Please install Python 3.11-3.14 from https://www.python.org/
     echo     Make sure to check "Add Python to PATH" during installation
     pause
     exit /b 1
