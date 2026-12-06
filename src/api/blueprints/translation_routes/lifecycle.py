@@ -143,6 +143,8 @@ def register(bp, deps, shared):
             'prompt_options': prompt_options,
             # Auto-pause on rate limit toggle (request overrides .env default)
             'auto_pause_on_rate_limit': data.get('auto_pause_on_rate_limit', AUTO_PAUSE_ON_RATE_LIMIT),
+            # Opt-in failure report next to the output (.env default applies when off)
+            'failure_report': bool(data.get('failure_report', False)),
             # Bilingual output (original + translation interleaved)
             'bilingual_output': data.get('bilingual_output', False),
             # Refine-only mode (skip translation, run only refinement on input)

@@ -286,6 +286,9 @@ class LanguageDetector:
                 text = LanguageDetector._extract_text_from_srt(file_data)
             elif filename_lower.endswith('.docx'):
                 text = LanguageDetector._extract_text_from_docx(file_data)
+            elif filename_lower.endswith('.fb2'):
+                from src.core.fb2.document import extract_plain_text
+                text = extract_plain_text(file_data)
             else:
                 # Plain text file
                 # Try common encodings

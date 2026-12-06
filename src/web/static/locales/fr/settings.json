@@ -43,6 +43,8 @@
   "naming_convention_help": "Variables : {originalName}, {targetLang}, {sourceLang}, {model}, {date}, {datetime}, {ext}<br>Exemple : {originalName} ({targetLang}) ({model})_{date}.{ext}",
   "disable_auto_pause_title": "Ne pas mettre en pause automatiquement sur limite de débit (HTTP 429)",
   "disable_auto_pause_description": "Par défaut, la traduction est mise en pause après une limite de débit du fournisseur et vous demande de reprendre manuellement. Activez cette option pour garder la traduction en cours : elle attendra <code>Retry-After</code> secondes (ou 60 s par défaut) et reprendra automatiquement depuis le dernier point de reprise. Utile pour les romans longs sur les API gratuites. Cliquez sur « Interrompre » à tout moment pour annuler la reprise automatique.",
+  "failure_report_title": "Écrire un rapport d'échec à côté du fichier de sortie",
+  "failure_report_description": "Quand une traduction se termine, écrire un fichier texte portant le nom du fichier de sortie (par exemple « Livre (Français).report.txt ») qui liste les segments restés dans la langue d'origine, afin de pouvoir les ouvrir dans Calibre ou votre éditeur.",
   "parallel_workers_label": "Requêtes parallèles",
   "parallel_workers_input_title": "Nombre de segments traduits en même temps",
   "parallel_workers_help": "Traduisez plusieurs segments à la fois sur les fournisseurs cloud qui acceptent les requêtes simultanées. 1 conserve le comportement séquentiel d'origine. Des valeurs plus élevées sont plus rapides mais peuvent atteindre les limites de débit, et désactivent le contexte inter-segments pour la cohérence. Ignoré pour les fournisseurs locaux (Ollama).",

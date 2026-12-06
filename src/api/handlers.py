@@ -37,6 +37,50 @@ _job_slots = None
 _job_slots_lock = threading.Lock()
 
 
+def _failure_report_enabled(config):
+    """The job's own flag, or the current .env default.
+
+    Read at the end of the job so a resumed job picks up the setting even
+    if it was turned on after the job started.
+    """
+    if config.get('failure_report'):
+        return True
+    import src.config as cfg
+    return bool(getattr(cfg, 'WRITE_FAILURE_REPORT', False))
+
+
+def _write_failure_report_if_enabled(config, status, output_path, stats,
+                                     checkpoint_manager, translation_id, log):
+    """Write the opt-in failure report next to the output.
+
+    Translation jobs only, and only next to an output file that exists.
+    A failure to write it is logged and never changes the job's outcome.
+    """
+    if (config.get('refine_only') or not _failure_report_enabled(config)
+            or not output_path or not os.path.exists(output_path)):
+        return None
+    from src.core.failure_report import write_failure_report
+    try:
+        path = write_failure_report(
+            file_type=config.get('file_type') or 'txt',
+            output_path=output_path,
+            status=status,
+            source_name=(config.get('original_filename')
+                         or config.get('input_filename')
+                         or os.path.basename(config.get('file_path') or '') or None),
+            provider=config.get('llm_provider'),
+            model=config.get('model'),
+            stats=stats,
+            checkpoint_manager=checkpoint_manager,
+            translation_id=translation_id,
+        )
+    except Exception as e:
+        log("failure_report_error", f"⚠️ Could not write the failure report: {e}")
+        return None
+    log("failure_report_written", f"📝 Failure report written: {path}")
+    return path
+
+
 def _format_stats_summary(config, stats, verdict):
     """Build the ' | 8/10 chunks (1 failed) (1 untranslated)' log suffix.
 
@@ -678,8 +722,8 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
                 await _phase_boundary_review_repair('translation')
 
             # Optional chained refinement pass on the translated output.
-            # The refinement pass has no Markdown support yet.
-            refine_unsupported = config.get('file_type') == 'md'
+            # The refinement pass has no Markdown or FB2 support yet.
+            refine_unsupported = config.get('file_type') in ('md', 'fb2')
             should_refine_after = (
                 config.get('refine_after')
                 and not refine_unsupported
@@ -692,7 +736,7 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
             if config.get('refine_after') and refine_unsupported:
                 _log_message_callback(
                     "refine_after_unsupported",
-                    "⚠️ Refinement pass skipped: it is not available for Markdown files yet.",
+                    "⚠️ Refinement pass skipped: it is not available for Markdown or FB2 files yet.",
                 )
             elif config.get('refine_after') and not should_refine_after:
                 _log_message_callback(
@@ -926,6 +970,11 @@ async def perform_actual_translation(translation_id, config, state_manager, outp
             # Reads the stats directly, so it is not gated by file type.
             verdict = classify_completion(stats, output_filepath_on_server)
             stats_summary = _format_stats_summary(config, stats, verdict)
+            # Before any branch below prunes the checkpoint it reads from.
+            if verdict.status != 'error':
+                _write_failure_report_if_enabled(
+                    config, verdict.status, output_filepath_on_server, stats,
+                    checkpoint_manager, translation_id, _log_message_callback)
 
             if verdict.status == 'error':
                 # The translation loop ran to the end but produced no usable

@@ -288,3 +288,23 @@ class TestCheckpointManagerXHTMLPartialState:
         # Directory should now exist
         assert states_dir.exists()
         assert states_dir.is_dir()
+
+
+def test_failure_report_reads_stored_states_with_underscored_hrefs(
+        temp_checkpoint_manager, sample_state):
+    """The failure report reads the states the manager stores, keeping the
+    real href even when it contains an underscore."""
+    from src.core.failure_report import collect_epub_issues, load_partial_states
+
+    sample_state.file_href = "Text/part_one.xhtml"
+    sample_state.failed_chunk_indices = [1]
+    temp_checkpoint_manager.save_xhtml_partial_state(
+        "test_trans_123", sample_state.file_href, sample_state)
+
+    states = load_partial_states(temp_checkpoint_manager, "test_trans_123")
+    issues = collect_epub_issues(states)
+
+    assert [entry.href for entry in issues] == ["Text/part_one.xhtml"]
+    assert issues[0].untranslated == [1]
+    assert issues[0].not_reached == [2]
+    assert issues[0].snippets[1] == "chunk2"

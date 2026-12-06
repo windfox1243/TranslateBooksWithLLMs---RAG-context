@@ -1440,8 +1440,12 @@ async def _save_checkpoint(
         )
 
         if save_result:
-            # Delete partial state AFTER successful file save (atomicity guarantee)
-            checkpoint_manager.delete_xhtml_partial_state(translation_id, file_rel_path)
+            # Delete partial state AFTER successful file save (atomicity guarantee).
+            # The state is stored under the OPF href (content_href), which
+            # differs from the archive path when the OPF sits in a subfolder.
+            checkpoint_manager.delete_xhtml_partial_state(translation_id, content_href)
+            if file_rel_path != content_href:
+                checkpoint_manager.delete_xhtml_partial_state(translation_id, file_rel_path)
             if log_callback:
                 log_callback("xhtml_partial_state_deleted_after_save",
                     f"🗑️ Partial state deleted for {file_rel_path} (file saved successfully)")

@@ -187,6 +187,10 @@ def extract_text_from_file(filepath: str) -> str:
         return _extract_text_from_srt(filepath)
     elif file_type == 'docx':
         return _extract_text_from_docx(filepath)
+    elif file_type == 'fb2':
+        from src.core.fb2.document import extract_plain_text
+        with open(filepath, 'rb') as f:
+            return extract_plain_text(f.read())
     else:
         return _extract_text_from_txt(filepath)
 

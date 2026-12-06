@@ -120,6 +120,7 @@ function getTranslationConfig(file) {
         refine_after: refineAfter,
         refinement_original_path: file.refinementOriginalPath || null,
         auto_pause_on_rate_limit: !(DomHelpers.getElement('disableAutoPause')?.checked || false),
+        failure_report: DomHelpers.getElement('failureReport')?.checked || false,
         // Parallel chunk translation; only honored for cloud providers (the
         // backend forces local providers back to 1).
         parallel_workers: provider === 'ollama'
